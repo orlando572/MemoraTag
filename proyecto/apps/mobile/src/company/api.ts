@@ -4,7 +4,7 @@ import { CompanyError, kindFromStatus } from './errors';
 import { buildQuery, type CompanyFilters } from './filters';
 import { apiUrl, supabase } from './supabase';
 import { lookupOutcome, type LookupOutcome } from './scan';
-import type { CompanyLookup } from '../augmented/cards';
+import type { CompanyLookup } from '../vista-aumentada/tarjetas';
 
 async function token() {
   if (!supabase) throw new CompanyError('auth');

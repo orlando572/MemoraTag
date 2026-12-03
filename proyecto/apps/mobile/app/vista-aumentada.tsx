@@ -1,5 +1,5 @@
-import { AugmentedView } from '../src/augmented/AugmentedView';
+import { VistaAumentada } from '../src/vista-aumentada/VistaAumentada';
 
-export default function AugmentedViewScreen() {
-  return <AugmentedView />;
+export default function PantallaVistaAumentada() {
+  return <VistaAumentada />;
 }

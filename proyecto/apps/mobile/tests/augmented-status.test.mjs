@@ -1,32 +1,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barStatus } from '../src/augmented/status.ts';
+import { estadoBarra } from '../src/vista-aumentada/estado.ts';
 
-const live = (objects, neutral = {}, problem = null) => barStatus({ paused: false, objects, neutral, problem });
+const enVivo = (objetos, neutros = {}, problema = null) => estadoBarra({ enPausa: false, objetos, neutros, problema });
 
 test('en vivo dice cuántos objetos hay y cómo elegir uno', () => {
-  assert.equal(live(0).title, 'Buscando códigos QR…');
-  assert.deepEqual([live(1).title, live(1).hint], ['Objeto encontrado', 'Toca para abrirlo.']);
-  assert.equal(live(3).title, '3 objetos encontrados');
-  assert.match(live(3).hint, /ampliarla/);
+  assert.equal(enVivo(0).titulo, 'Buscando códigos QR…');
+  assert.deepEqual([enVivo(1).titulo, enVivo(1).pista], ['Objeto encontrado', 'Toca para abrirlo.']);
+  assert.equal(enVivo(3).titulo, '3 objetos encontrados');
+  assert.match(enVivo(3).pista, /ampliarla/);
 });
 
 test('en pausa lo indica, también cuando la imagen no tiene códigos', () => {
-  assert.equal(barStatus({ paused: true, objects: 0, neutral: {} }).hint, 'Sin códigos en la imagen.');
-  assert.equal(barStatus({ paused: true, objects: 2, neutral: {} }).title, 'En pausa · 2 objetos encontrados');
+  assert.equal(estadoBarra({ enPausa: true, objetos: 0, neutros: {} }).pista, 'Sin códigos en la imagen.');
+  assert.equal(estadoBarra({ enPausa: true, objetos: 2, neutros: {} }).titulo, 'En pausa · 2 objetos encontrados');
 });
 
 test('un error gana a todo y una etiqueta antigua gana al estado', () => {
-  assert.equal(live(2, { legacy: 1 }, 'No se pudo congelar la imagen.').tone, 'error');
-  assert.deepEqual([live(2, { legacy: 1 }).tone, live(2, { legacy: 1 }).title], ['warning', 'Etiqueta antigua']);
-  assert.equal(live(0, { legacy: 2 }).title, '2 etiquetas antiguas');
-  assert.equal(live(1, { offline: 1 }).title, 'Sin conexión');
-  assert.equal(live(1, { error: 1 }).title, 'No se pudieron cargar los datos');
-  assert.equal(live(0, { error: 1, unknown: 1 }).tone, 'warning');
+  assert.equal(enVivo(2, { antigua: 1 }, 'No se pudo congelar la imagen.').tono, 'error');
+  assert.deepEqual([enVivo(2, { antigua: 1 }).tono, enVivo(2, { antigua: 1 }).titulo], ['aviso', 'Etiqueta antigua']);
+  assert.equal(enVivo(0, { antigua: 2 }).titulo, '2 etiquetas antiguas');
+  assert.equal(enVivo(1, { sinConexion: 1 }).titulo, 'Sin conexión');
+  assert.equal(enVivo(1, { error: 1 }).titulo, 'No se pudieron cargar los datos');
+  assert.equal(enVivo(0, { error: 1, desconocido: 1 }).tono, 'aviso');
 });
 
 test('los códigos sin datos solo se explican si no hay ninguna tarjeta', () => {
-  assert.equal(live(0, { unknown: 1 }).title, 'Código no encontrado');
-  assert.equal(live(0, { archived: 1 }).title, 'Objeto archivado');
-  assert.equal(live(1, { unknown: 1, archived: 1 }).title, 'Objeto encontrado');
+  assert.equal(enVivo(0, { desconocido: 1 }).titulo, 'Código no encontrado');
+  assert.equal(enVivo(0, { archivado: 1 }).titulo, 'Objeto archivado');
+  assert.equal(enVivo(1, { desconocido: 1, archivado: 1 }).titulo, 'Objeto encontrado');
 });
