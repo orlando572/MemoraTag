@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildScene, encodeScene, SLOT, smoothScene } from '../src/augmented/scene.ts';
+import { buildScene, encodeScene, signature, SLOT, smoothScene } from '../src/augmented/scene.ts';
 import { quadMatrix, apply } from '../src/augmented/homography.ts';
 
 const view = { width: 400, height: 800 };
@@ -93,4 +93,14 @@ test('tras cambiar de tamaño la animación avanza de 0 a 1 y luego la escena se
   s = smoothScene(smoothScene(s, target, 0.5, 0.4), target, 0.5, 0.4);
   assert.equal(s.a[SLOT.grow], 1);
   assert.equal(smoothScene(s, target, 0.5, 0.4), s);
+});
+
+test('la vista solo se vuelve a pintar si cambia algo, no por el orden en que la cámara entrega los códigos', () => {
+  const cards = new Map([['A', {}], ['B', {}]]);
+  const a = { key: 'A', big: true }, b = { key: 'B', big: false }, c = { key: 'C', big: false };
+  assert.equal(signature([a, b, c], cards), signature([c, a, b], cards));
+  // Sí cambia si aparece un código, cambia la tarjeta grande o llegan sus datos.
+  assert.notEqual(signature([a, b], cards), signature([a, b, c], cards));
+  assert.notEqual(signature([a, b], cards), signature([{ ...a, big: false }, { ...b, big: true }], cards));
+  assert.notEqual(signature([a, b, c], cards), signature([a, b, c], new Map([...cards, ['C', {}]])));
 });

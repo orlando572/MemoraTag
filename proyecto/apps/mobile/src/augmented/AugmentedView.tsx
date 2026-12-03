@@ -8,14 +8,15 @@ import { Button, NavBar, Screen, type IconName } from '../ui/components';
 import { haptic } from '../ui/feedback/haptics';
 import { useStyles, useTheme } from '../ui/theme';
 import { radius, space, type, type Palette } from '../ui/tokens';
-import { cardContent, cardLabel, cardLayout, memoraTagCodes, neutralText, type CardModel, type NeutralReason } from './cards';
+import { createCardRequests, type CardRequests } from './card-requests';
+import { cardContent, cardLabel, cardLayout, isTransientCard, memoraTagCodes, neutralText, type CardModel, type NeutralReason } from './cards';
 import { barStatus } from './status';
 import { CardLayer, type LayerItem } from './CardLayer';
 import { coverToView, portraitSize, quadOf, type Point, type Size } from './geometry';
 import { lensFor } from './homography';
 import { loadCards } from './load';
 import { ObjectPanel } from './ObjectPanel';
-import { buildScene, encodeScene, smoothScene, type ObjectCard, type SceneAnchor, type SceneItem } from './scene';
+import { buildScene, encodeScene, signature, smoothScene, type ObjectCard, type SceneAnchor, type SceneItem } from './scene';
 import type { Offset } from './separate';
 import { stabilize, type StableState } from './stabilize';
 import { expireTracks, resolveFocus, updateTracks, type Detection, type Track } from './tracking';
@@ -67,10 +68,6 @@ function inQuad(q: Point[], p: Point) {
   return true;
 }
 
-/** Only what React needs to re-render: which codes are in sight, which card is big and which data is loaded. */
-const signature = (items: SceneItem[], cards: Map<string, CardModel>) =>
-  items.map((it) => `${it.key}:${it.big ? 1 : 0}:${cards.has(it.key) ? 1 : 0}`).join('|');
-
 /**
  * Augmented view. Live: a card sits in the plane of every MemoraTag label in sight; the code closest to
  * the center gets a bigger card. Cards move apart when they would overlap. Positions are interpolated on the
@@ -108,7 +105,6 @@ export function AugmentedView() {
   const photoRef = useRef(photo);
   const viewRef = useRef(view);
   const zoomRef = useRef(zoom2x);
-  const pending = useRef(new Set<string>());
   // Object whose card must be reloaded when coming back from a form or its sheet.
   const refreshOnFocus = useRef<string | null>(null);
   cardsRef.current = cards;
@@ -161,18 +157,24 @@ export function AugmentedView() {
     }
   }, [target]);
 
-  /** Each code is asked for once per session of the view; the answers stay in memory. */
-  const request = useCallback((ids: string[]) => {
-    const missing = ids.filter((id) => !cardsRef.current.has(id) && !pending.current.has(id));
-    if (!missing.length) return;
-    missing.forEach((id) => pending.current.add(id));
-    void loadCards(missing).then((found) => setCards((current) => new Map([...current, ...found]))).catch(() => {})
-      .finally(() => missing.forEach((id) => pending.current.delete(id)));
+  // Each code is asked for once per session of the view (codes of nearby frames in one request); temporary
+  // answers (no network, server error) are asked again while the code stays in sight. See card-requests.ts.
+  const requests = useRef<CardRequests<CardModel> | null>(null);
+  useEffect(() => {
+    const r = createCardRequests(loadCards, (found) => setCards((current) => new Map([...current, ...found])), isTransientCard);
+    requests.current = r;
+    return () => r.stop();
   }, []);
+  const request = useCallback((ids: string[]) => requests.current?.want(ids), []);
 
   const refresh = useCallback(async (id: string) => {
     const next = await loadCards([id]).catch(() => null);
-    if (next) setCards((current) => new Map([...current, ...next]));
+    // A failed refresh (no network) keeps the card already shown instead of turning it into a marker.
+    if (next) setCards((current) => {
+      const merged = new Map(current);
+      for (const [key, card] of next) if (!isTransientCard(card) || !current.has(key)) merged.set(key, card);
+      return merged;
+    });
   }, []);
 
   // New card data, a new screen size or a frozen photo change what is drawn.

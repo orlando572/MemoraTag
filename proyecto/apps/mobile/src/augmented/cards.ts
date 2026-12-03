@@ -11,8 +11,8 @@ export type LastEvent = { type: EventType; title: string; date: string };
 /** `cover` is the photo of a personal object; `photoUpdatedAt` tells that a company object has one. */
 export type CardDetails = { color?: string | null; icon?: string | null; cover?: string | null; photoUpdatedAt?: string | null; description?: string | null; code?: string | null; category?: string | null; location?: string | null; assignee?: string | null; lastEvent?: LastEvent | null };
 
-/** Why a code has a neutral marker instead of a card. */
-export type NeutralReason = 'archived' | 'unknown' | 'offline' | 'legacy';
+/** Why a code has a neutral marker instead of a card; `offline` and `error` are temporary (the code is asked again). */
+export type NeutralReason = 'archived' | 'unknown' | 'offline' | 'error' | 'legacy';
 
 // `key` identifies the code in sight (its short code); `id` is the object's id.
 export type CardModel =
@@ -62,6 +62,8 @@ export function cardFor(key: string, local: LocalLookup, company: CompanyLookup)
   }
   if (local.state === 'archived') return { kind: 'neutral', key, reason: 'archived' };
   if (company.kind === 'offline') return { kind: 'neutral', key, reason: 'offline' };
+  // A failed answer says nothing about the code: it is not «unknown», it must be asked again.
+  if (company.kind === 'error') return { kind: 'neutral', key, reason: 'error' };
   const card = company.kind === 'ok' ? company.cards.find((c) => c.short_code === key) : undefined;
   if (!card) return { kind: 'neutral', key, reason: 'unknown' };
   return {
@@ -87,8 +89,11 @@ export const statusLabel = (status: InventoryStatus) => inventoryStatuses[status
 
 /** Text of a neutral marker; null for unknown codes (marker without data). */
 export function neutralText(reason: NeutralReason) {
-  return { archived: 'Archivado', offline: 'Sin conexión', legacy: 'Etiqueta antigua', unknown: null }[reason];
+  return { archived: 'Archivado', offline: 'Sin conexión', error: 'Error al cargar', legacy: 'Etiqueta antigua', unknown: null }[reason];
 }
+
+/** Whether a card is only a temporary answer (no network, server error) that must be asked again. */
+export const isTransientCard = (card: CardModel) => card.kind === 'neutral' && (card.reason === 'offline' || card.reason === 'error');
 
 /** Screen-reader description of a card. */
 export function cardLabel(card: CardModel, today: Date = new Date()) {

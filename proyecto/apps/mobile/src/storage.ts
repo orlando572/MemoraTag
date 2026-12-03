@@ -178,6 +178,16 @@ export async function findObjectByCode(code: string) {
   return row ? { id: row.id, archived: !!row.archived_at } : null;
 }
 
+/** Objects of this device with any of these short codes (archived ones too), in one query. */
+export async function findObjectsByCodes(codes: string[]) {
+  if (!codes.length) return [];
+  return (await openDatabase()).getAllAsync<MemoryObject & { archived_at: string | null }>(`SELECT id, short_code, name, description, created_at, cover_image, color, icon, nfc_written_at, archived_at,
+    ${LATEST_EVENT}
+    (SELECT count(*) FROM events WHERE events.object_id = objects.id AND type = 'issue' AND resolved_at IS NULL) AS open_issues,
+    (SELECT max(event_date) FROM events WHERE events.object_id = objects.id AND type = 'maintenance') AS last_maintenance
+    FROM objects WHERE short_code IN (${codes.map(() => '?').join(', ')})`, ...codes);
+}
+
 /** Distinguishes an archived object from one that does not exist on this device. */
 export async function objectState(id: string): Promise<'archived' | 'missing'> {
   const row = await (await openDatabase()).getFirstAsync<{ archived_at: string | null }>('SELECT archived_at FROM objects WHERE id = ?', id);

@@ -86,6 +86,14 @@ export function buildScene(
   return { items, offsets };
 }
 
+/**
+ * Only what React needs to re-render: which codes are in sight, which card is big and which data is loaded.
+ * Sorted: ML Kit returns the codes of each frame in any order, and a new order alone is not a change
+ * (unsorted, it re-rendered the whole view about 12 times a second with several codes in sight).
+ */
+export const signature = (items: { key: string; big: boolean }[], cards: Map<string, unknown>) =>
+  items.map((it) => `${it.key}:${it.big ? 1 : 0}:${cards.has(it.key) ? 1 : 0}`).sort().join('|');
+
 /** Layout of the numbers sent to the UI thread for each code. */
 export const SLOT = { qr: 0, card: 8, line: 16, shadow: 20, hasCard: 28, hasLine: 29, hasShadow: 30, big: 31, grow: 32, length: 33 } as const;
 

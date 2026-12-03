@@ -191,20 +191,50 @@ function queueFace<T>(job: () => Promise<T>): Promise<T> {
 /** Image density: cards are shown at about 0.8 of their own size, so this is enough to stay sharp. */
 const FACE_DENSITY = Math.min(PixelRatio.get() * 0.85, 2.5);
 
+/**
+ * Faces already rendered, by what they show (per palette, so a theme change renders them again). When the
+ * camera loses a label for a moment its card unmounts; seen again, it takes its faces from here instead of
+ * rendering them anew, which blocked the JS thread for 100 ms to over a second with several codes in sight.
+ * Least recently used first out; about 12 cards with both faces.
+ */
+const FACE_CACHE_SIZE = 24;
+const faceCache = new WeakMap<Palette, Map<string, SkImage>>();
+function cachedFace(c: Palette, key: string) {
+  const cache = faceCache.get(c);
+  const image = cache?.get(key);
+  if (cache && image) { cache.delete(key); cache.set(key, image); }
+  return image ?? null;
+}
+function storeFace(c: Palette, key: string, image: SkImage) {
+  let cache = faceCache.get(c);
+  if (!cache) { cache = new Map(); faceCache.set(c, cache); }
+  cache.delete(key);
+  cache.set(key, image);
+  // Evicted images are not disposed: a card on screen may still draw one; the garbage collector frees it.
+  while (cache.size > FACE_CACHE_SIZE) cache.delete(cache.keys().next().value!);
+}
+/** Everything a face shows (the fonts are always the same files, so they are left out). */
+const faceKey = (d: Drawn, big: boolean, size: CardSize) =>
+  JSON.stringify([big, size.width, size.height, FACE_DENSITY, d.name, d.tag, d.nameY, d.textX, d.tone, d.chips, d.rows, d.note, d.tileGlyph, d.layout]);
+
 function useFaceImage(card: ObjectCard, big: boolean, width: number, height: number, fonts: Fonts, c: Palette, objectTone: ObjectTone) {
   const size = useMemo(() => ({ width, height }), [width, height]);
   const d = useMemo(() => drawnCard(card, big, size, fonts, c, objectTone), [card, big, size, fonts, c, objectTone]);
-  const [image, setImage] = useState<SkImage | null>(null);
+  const key = useMemo(() => faceKey(d, big, size), [d, big, size]);
+  // A face seen before is ready on the first render (no placeholder drawn under perspective).
+  const [image, setImage] = useState<SkImage | null>(() => cachedFace(c, key));
   useEffect(() => {
+    const hit = cachedFace(c, key);
+    if (hit) { setImage(hit); return; }
     let alive = true;
     const k = FACE_DENSITY;
     queueFace(async () => {
       if (!alive) return null;
       const p = await drawAsPicture(<Group transform={[{ scale: k }]}><CardFace d={d} size={size} big={big} fonts={fonts} c={c} /></Group>, { x: 0, y: 0, width: size.width * k, height: size.height * k });
       return alive ? drawAsImageFromPicture(p, { width: Math.ceil(size.width * k), height: Math.ceil(size.height * k) }) : null;
-    }).then((img) => { if (alive && img) setImage(img); }, () => {});
+    }).then((img) => { if (img) storeFace(c, key, img); if (alive && img) setImage(img); }, () => {});
     return () => { alive = false; };
-  }, [d, size, big, fonts, c]);
+  }, [d, key, size, big, fonts, c]);
   return { d, size, image };
 }
 

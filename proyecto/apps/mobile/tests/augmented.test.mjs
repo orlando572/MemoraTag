@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardFor, cardLabel, companyLabel, issuesText, maintenanceText, memoraTagCodes, neutralText } from '../src/augmented/cards.ts';
+import { cardFor, cardLabel, companyLabel, isTransientCard, issuesText, maintenanceText, memoraTagCodes, neutralText } from '../src/augmented/cards.ts';
 import { coverToView, layoutCards, portraitSize, quadOf } from '../src/augmented/geometry.ts';
 
 const A = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
@@ -62,6 +62,12 @@ test('contenido de cada tipo de tarjeta', () => {
   assert.deepEqual(cardFor(KA, { state: 'archived' }, none), { kind: 'neutral', key: KA, reason: 'archived' });
   assert.deepEqual(cardFor(KA, { state: 'missing' }, none), { kind: 'neutral', key: KA, reason: 'unknown' });
   assert.deepEqual(cardFor(KA, { state: 'missing' }, { kind: 'offline' }), { kind: 'neutral', key: KA, reason: 'offline' });
+  // Un error del servidor no significa que el código no exista.
+  assert.deepEqual(cardFor(KA, { state: 'missing' }, { kind: 'error' }), { kind: 'neutral', key: KA, reason: 'error' });
+  assert.equal(isTransientCard(cardFor(KA, { state: 'missing' }, { kind: 'error' })), true);
+  assert.equal(isTransientCard(cardFor(KA, { state: 'missing' }, { kind: 'offline' })), true);
+  assert.equal(isTransientCard(cardFor(KA, { state: 'missing' }, none)), false);
+  assert.equal(neutralText('error'), 'Error al cargar');
   const legacy = cardFor(`legacy:memoratag://objeto/${A}`, { state: 'missing' }, none);
   assert.deepEqual(legacy, { kind: 'neutral', key: `legacy:memoratag://objeto/${A}`, reason: 'legacy' });
   assert.equal(neutralText('legacy'), 'Etiqueta antigua');

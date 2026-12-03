@@ -21,6 +21,8 @@ test('un error gana a todo y una etiqueta antigua gana al estado', () => {
   assert.deepEqual([live(2, { legacy: 1 }).tone, live(2, { legacy: 1 }).title], ['warning', 'Etiqueta antigua']);
   assert.equal(live(0, { legacy: 2 }).title, '2 etiquetas antiguas');
   assert.equal(live(1, { offline: 1 }).title, 'Sin conexión');
+  assert.equal(live(1, { error: 1 }).title, 'No se pudieron cargar los datos');
+  assert.equal(live(0, { error: 1, unknown: 1 }).tone, 'warning');
 });
 
 test('los códigos sin datos solo se explican si no hay ninguna tarjeta', () => {

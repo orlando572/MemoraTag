@@ -22,6 +22,7 @@ export function barStatus({ paused, objects, neutral, problem }: StatusInput): B
   // Warnings explain codes that show no card; old labels matter most because they must be reprinted.
   if (neutral.legacy) return { tone: 'warning', icon: 'alert-circle-outline', title: neutral.legacy === 1 ? 'Etiqueta antigua' : `${neutral.legacy} etiquetas antiguas`, hint: 'Reimprime su QR.' };
   if (neutral.offline) return { tone: 'warning', icon: 'cloud-offline-outline', title: 'Sin conexión', hint: 'No se ven los objetos de la empresa.' };
+  if (neutral.error) return { tone: 'warning', icon: 'alert-circle-outline', title: 'No se pudieron cargar los datos', hint: 'Se vuelve a intentar solo.' };
   if (!objects && neutral.unknown) return { tone: 'warning', icon: 'help-circle-outline', title: 'Código no encontrado', hint: 'No está registrado.' };
   if (!objects && neutral.archived) return { tone: 'warning', icon: 'archive-outline', title: 'Objeto archivado', hint: 'Restáuralo para verlo.' };
 

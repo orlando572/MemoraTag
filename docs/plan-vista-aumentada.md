@@ -126,13 +126,17 @@ No requiere cambios nativos y sirve de base para la fase 2.
 - **Tarjetas en perspectiva (3D):** cada tarjeta se dibuja en el plano de su etiqueta con la homografía de sus 4 esquinas (perspectiva exacta), con Skia (`@shopify/react-native-skia`), porque las vistas de Android no admiten esa deformación. La enfocada va encima de su QR con todos los datos; las demás, pequeñas, debajo. Tienen un tamaño mínimo legible y, si el plano está tan inclinado que no se puede dibujar, se muestran de frente. No usa ARCore (el Redmi Note 14 Pro 5G no es compatible), así que la tarjeta desaparece cuando el QR deja de verse (`homography.ts`, `CardLayer.tsx`).
 - **Acomodo automático:** si dos tarjetas se pisan o una tapa un código, se apartan solas (la enfocada no se mueve); si una se aleja de su etiqueta, una línea fina la une a su QR (`separate.ts`, `scene.ts`).
 - **Sin temblor:** la detección de las esquinas tiene un error de 1–3 px que cambia en cada imagen, y la tarjeta, mucho mayor que el QR, lo amplifica. Cada coordenada de las esquinas pasa por un filtro One Euro (`one-euro.ts`): con el teléfono quieto filtra fuerte (±2 px de ruido quedan en menos de 0,5 px) y al moverlo se relaja para seguir al objeto sin retraso. Como la tarjeta es varias veces mayor que el QR y su perspectiva amplifica el error que queda, la geometría final (marco, tarjeta ya separada y línea guía) pasa por un segundo filtro y una zona muerta de 1,2 px por figura (`stabilize.ts`): con el teléfono quieto la tarjeta queda inmóvil.
-- **Fluidez:** las posiciones no pasan por React. Cada imagen de la cámara fija el destino de cada tarjeta y el hilo de UI (Reanimated) las desliza hacia él en cada fotograma de la pantalla. React solo se actualiza cuando aparece o desaparece un objeto o cambia el enfocado.
+- **Fluidez:** las posiciones no pasan por React. Cada imagen de la cámara fija el destino de cada tarjeta y el hilo de UI (Reanimated) las desliza hacia él en cada fotograma de la pantalla. React solo se actualiza cuando aparece o desaparece un objeto o cambia el enfocado; esa comparación no depende del orden en que ML Kit entrega los códigos (`signature` en `scene.ts`).
+- **Imágenes de las tarjetas guardadas:** la cara de cada tarjeta (pequeña y enfocada) se dibuja una vez como imagen. Si la cámara pierde un QR un momento y lo recupera, la tarjeta reutiliza sus imágenes en vez de dibujarlas de nuevo (hasta 24, en `CardLayer.tsx`).
 - **Pausa:** congela la imagen y pasa al modo de la fase 1.
 - **Controles:** zoom (1× / 2×) y linterna (`enableTorch`).
-- **Datos:**
+- **Datos** (`card-requests.ts`, `load.ts`):
   - las tarjetas se guardan en memoria durante la sesión de la vista;
-  - cada código se consulta una vez al aparecer;
-  - al guardar un evento se vuelve a consultar ese objeto.
+  - cada código se consulta una vez; los códigos que aparecen en imágenes seguidas (120 ms) van en una sola petición, y los objetos del teléfono se buscan con una sola consulta SQLite;
+  - una respuesta sin conexión («Sin conexión») o con error del servidor («Error al cargar») es provisional: se vuelve a pedir con espera creciente (1, 2, 4, 8 y 15 s) mientras el código siga a la vista;
+  - al guardar un evento se vuelve a consultar ese objeto; si esa consulta falla por falta de red, se conserva la tarjeta que ya se veía.
+- **Rendimiento medido** (Redmi Note 14 Pro 5G, diciembre de 2026): la cámara analiza a 1600×1200; ML Kit tarda unos 40 ms por imagen con 1 QR y unos 70 ms con 5, y con 4 a 6 QR la app recibe entre 11 y 16 lecturas por segundo. Guardar las imágenes de las tarjetas y no repintar por el orden de los códigos bajó las actualizaciones de React de 10–12 a 2–4 por segundo con 4 a 6 QR. El retraso medio de las tarjetas bajó de 106 a 87 ms con 4 QR, de 164 a 117 ms con 6 y de 495 a 364 ms con 10; con 5 QR no se pudo comparar, porque en la segunda prueba ML Kit tardó más. La red apenas interviene: hubo 2 peticiones en toda la prueba.
+- **Previsto, sin implementar:** con 7 o más QR lo que más pesa es el cálculo de posiciones de cada imagen (unos 33 ms con 10 QR). Se podría saltar cuando ningún QR se movió. Se dejó así porque leer tantos códigos a la vez es poco habitual.
 
 ### Fase 3: código corto
 
