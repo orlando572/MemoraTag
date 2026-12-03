@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { forwardRef, useState, type ReactNode } from 'react';
+import { forwardRef, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { photoUri } from '../object-photos';
 import { objectIcon } from '../objects/icons';
+import { useRevealOnFocus } from './keyboard-scroll';
 import { useStyles, useTheme } from './theme';
 import { fonts, radius, space, type, type Palette } from './tokens';
 
@@ -126,12 +127,16 @@ export function EmptyState({ icon, title, text, action }: { icon: IconName; titl
 type FieldProps = TextInputProps & { label: string; optional?: boolean; error?: string; hint?: string; /** No space below the field, for a field that is alone in its card. */ flush?: boolean; /** Control shown inside the field, on the right (for example, show password). */ trailing?: ReactNode };
 
 /** Labelled input; errors are shown next to the field, in text, and announced. */
-export const TextField = forwardRef<TextInput, FieldProps>(function TextField({ label, optional, error, hint, flush, trailing, style, ...input }, ref) {
+export const TextField = forwardRef<TextInput, FieldProps>(function TextField({ label, optional, error, hint, flush, trailing, style, onFocus, ...input }, ref) {
   const { c } = useTheme();
-  return <View style={{ marginBottom: flush ? 0 : space.xl }}>
+  // Inside a KeyboardScrollView the whole field (label, input, error) is kept above the keyboard.
+  const reveal = useRevealOnFocus();
+  const box = useRef<View>(null);
+  return <View ref={box} style={{ marginBottom: flush ? 0 : space.xl }}>
     <Text style={{ ...type.label, color: c.ink, marginBottom: space.sm }}>{label}{optional && <Text style={{ color: c.muted, fontFamily: fonts.body }}> · opcional</Text>}</Text>
     <View style={{ justifyContent: 'center' }}>
       <TextInput ref={ref} accessibilityLabel={label} accessibilityHint={error ?? hint} placeholderTextColor={c.muted}
+        onFocus={(e) => { if (reveal && box.current) reveal(box.current); onFocus?.(e); }}
         style={[{ minHeight: 54, backgroundColor: c.surface, borderWidth: error ? 2 : 1, borderColor: error ? c.danger : c.inputBorder, borderRadius: radius.md, paddingHorizontal: space.lg, color: c.ink, ...type.body }, !!trailing && { paddingRight: 56 }, style]} {...input} />
       {!!trailing && <View style={{ position: 'absolute', right: 4, top: 0, bottom: 0, justifyContent: 'center' }}>{trailing}</View>}
     </View>
@@ -150,12 +155,51 @@ export function ObjectCover({ object, size = 64 }: { object: { name: string; cov
   </View>;
 }
 
+/** `status` paints the centre of the icon green or red; `statusLabel` says the same to screen readers. */
+/** Without `onPress` it only shows a state (for example, the NFC tag to someone who cannot write it). */
+export function QuickAction({ icon, title, detail, onPress, done, status, statusLabel }: { icon: keyof typeof Ionicons.glyphMap; title: string; detail?: string; onPress?: () => void; done?: boolean; status?: 'ok' | 'missing'; statusLabel?: string }) {
+  const { c } = useTheme();
+  return <Card onPress={onPress} accessibilityLabel={[title, statusLabel, detail].filter(Boolean).join('. ')} style={{ flex: 1, padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: done ? c.primarySoft : c.surface, borderColor: done ? c.primarySoft : c.line }}>
+    <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={24} color={done ? c.onPrimarySoft : c.primary} />
+      {status && <View style={{ position: 'absolute', width: 5, height: 5, borderRadius: 2.5, backgroundColor: status === 'ok' ? c.success : c.danger }} />}
+    </View>
+    <View style={{ flex: 1 }}>
+      <Text style={{ ...type.label, color: done ? c.onPrimarySoft : c.ink }} numberOfLines={1}>{title}</Text>
+      {!!detail && <Text style={{ ...type.secondary, color: done ? c.onPrimarySoft : c.muted }} numberOfLines={2}>{detail}</Text>}
+    </View>
+  </Card>;
+}
+
 /** Bottom action area that stays above the gesture bar. */
 export function Footer({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { c } = useTheme();
   return <View style={{ flexDirection: 'row', gap: space.md, paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: Math.max(insets.bottom, space.lg), borderTopWidth: 1, borderTopColor: c.line, backgroundColor: c.canvas }}>{children}</View>;
 }
+
+/**
+ * Main actions of both homes: augmented view on the left (Android only), «Escanear» in the centre (the
+ * widest, main action) and «+» to create an object on the right (only when the user can create).
+ */
+export function HomeActions({ onAugmented, onScan, onNew, newLabel }: { onAugmented?: () => void; onScan: () => void; onNew?: () => void; newLabel: string }) {
+  const s = useStyles(homeActionStyles);
+  const { c } = useTheme();
+  return <Footer>
+    {onAugmented && <Pressable accessibilityRole="button" accessibilityLabel="Vista aumentada: ver varios objetos con la cámara" onPress={onAugmented} style={({ pressed }) => [s.square, s.soft, pressed && s.dim]}>
+      <Ionicons name="glasses-outline" size={26} color={c.onPrimarySoft} />
+    </Pressable>}
+    <Button label="Escanear" icon="scan-outline" accessibilityLabel="Escanear código QR o etiqueta NFC" onPress={onScan} style={{ flex: 1 }} />
+    {onNew && <Pressable accessibilityRole="button" accessibilityLabel={newLabel} onPress={onNew} style={({ pressed }) => [s.square, s.soft, pressed && s.dim]}>
+      <Ionicons name="add" size={28} color={c.onPrimarySoft} />
+    </Pressable>}
+  </Footer>;
+}
+const homeActionStyles = (c: Palette) => ({
+  square: { width: 52, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  soft: { backgroundColor: c.primarySoft },
+  dim: { opacity: 0.6 },
+} as const);
 
 export function Loading() {
   const { c } = useTheme();

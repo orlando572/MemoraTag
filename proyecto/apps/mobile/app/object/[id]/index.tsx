@@ -12,7 +12,7 @@ import { photoUri } from '../../../src/object-photos';
 import { countEvents, effectiveEventFilter, showTypeFilters, typesWithEvents, type EventFilter } from '../../../src/objects/history';
 import { objectIcon } from '../../../src/objects/icons';
 import { archiveObject, findActiveObject, listEvents, objectState, restoreObject, setIssueResolved, type EventType, type MemoryEvent, type MemoryObject } from '../../../src/storage';
-import { Badge, Button, Card, Chip, EmptyState, ErrorMessage, Footer, IconButton, Loading, NavBar, Screen } from '../../../src/ui/components';
+import { Badge, Button, Card, Chip, EmptyState, ErrorMessage, Footer, IconButton, Loading, NavBar, QuickAction, Screen } from '../../../src/ui/components';
 import { eventAppearance, eventTypes } from '../../../src/ui/event-types';
 import { useFeedback } from '../../../src/ui/feedback/FeedbackProvider';
 import { haptic } from '../../../src/ui/feedback/haptics';
@@ -172,21 +172,6 @@ export default function ObjectScreen() {
     </ScrollView>
     <Footer><Button label="Registrar evento" icon="add" onPress={() => router.push(`/object/${object.id}/event/new`)} style={{ flex: 1 }} /></Footer>
   </View>;
-}
-
-/** `status` paints the centre of the icon green or red; `statusLabel` says the same to screen readers. */
-function QuickAction({ icon, title, detail, onPress, done, status, statusLabel }: { icon: keyof typeof Ionicons.glyphMap; title: string; detail?: string; onPress: () => void; done?: boolean; status?: 'ok' | 'missing'; statusLabel?: string }) {
-  const { c } = useTheme();
-  return <Card onPress={onPress} accessibilityLabel={[title, statusLabel, detail].filter(Boolean).join('. ')} style={{ flex: 1, padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: done ? c.primarySoft : c.surface, borderColor: done ? c.primarySoft : c.line }}>
-    <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={icon} size={24} color={done ? c.onPrimarySoft : c.primary} />
-      {status && <View style={{ position: 'absolute', width: 5, height: 5, borderRadius: 2.5, backgroundColor: status === 'ok' ? c.success : c.danger }} />}
-    </View>
-    <View style={{ flex: 1 }}>
-      <Text style={{ ...type.label, color: done ? c.onPrimarySoft : c.ink }} numberOfLines={1}>{title}</Text>
-      {!!detail && <Text style={{ ...type.secondary, color: done ? c.onPrimarySoft : c.muted }} numberOfLines={2}>{detail}</Text>}
-    </View>
-  </Card>;
 }
 
 function EventItem({ event, last, onEdit, onToggle, onPhoto, onDocument }: { event: MemoryEvent; last: boolean; onEdit: () => void; onToggle: () => void; onPhoto: (uri: string) => void; onDocument: (file: string) => void }) {

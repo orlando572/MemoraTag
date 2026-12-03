@@ -1,0 +1,174 @@
+diff --git a/android/src/main/java/expo/modules/camera/CameraViewModule.kt b/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+index 21382f81b3f42889193c6583a5439690a39f2a64..4e1304b17b4bfddec3d9f49357d9214adeee9e5d 100644
+--- a/android/src/main/java/expo/modules/camera/CameraViewModule.kt
++++ b/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+@@ -45,6 +45,8 @@ val cameraEvents = arrayOf(
+   "onCameraReady",
+   "onMountError",
+   "onBarcodeScanned",
++  // MemoraTag patch: every barcode of each analyzed frame, in one event.
++  "onBarcodesFrame",
+   "onFacesDetected",
+   "onFaceDetectionError",
+   "onPictureSaved",
+diff --git a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt b/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+index 999a22c6a679042e144acb6caa764c9929103966..9992da69578c85018fa8608f1317fb311777d3f7 100644
+--- a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
++++ b/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+@@ -52,6 +52,7 @@ import androidx.core.graphics.drawable.toDrawable
+ import expo.modules.camera.analyzers.BarcodeAnalyzer
+ import expo.modules.camera.analyzers.toByteArray
+ import expo.modules.camera.common.BarcodeScannedEvent
++import expo.modules.camera.common.BarcodesFrameEvent
+ import expo.modules.camera.common.CameraMountErrorEvent
+ import expo.modules.camera.common.PictureSavedEvent
+ import expo.modules.camera.records.BarcodeSettings
+@@ -238,6 +239,10 @@ class ExpoCameraView(
+     coalescingKey = { event -> (event.data.hashCode() % Short.MAX_VALUE).toShort() }
+   )
+ 
++  // MemoraTag patch: one event per analyzed frame with every barcode in it.
++  private val onBarcodesFrame by EventDispatcher<BarcodesFrameEvent>()
++  private var lastFrameHadBarcodes = false
++
+   private val onPictureSaved by EventDispatcher<PictureSavedEvent>(
+     coalescingKey = { event ->
+       val uriHash = event.data.getString("uri")?.hashCode() ?: -1
+@@ -554,9 +559,7 @@ class ExpoCameraView(
+           try {
+             analyzer.setAnalyzer(
+               ContextCompat.getMainExecutor(context),
+-              BarcodeAnalyzer(barcodeFormats) {
+-                onBarcodeScanned(it)
+-              }
++              BarcodeAnalyzer(barcodeFormats, { onBarcodeScanned(it) }, { onBarcodesFrame(it) })
+             )
+           } catch (e: Exception) {
+             Log.e(CameraViewModule.TAG, "Failed to initialize BarcodeAnalyzer: ${e.message}")
+@@ -647,7 +650,8 @@ class ExpoCameraView(
+ 
+   private fun setCameraZoom(value: Float) {
+     val maxZoomRatio = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+-    val targetZoomRatio = max(1f, min(maxZoomRatio, value.coerceIn(0f, 1f) * maxZoomRatio))
++    // MemoraTag patch: values above 1 are an exact zoom ratio (2 = 2×); 0..1 keep the original meaning.
++    val targetZoomRatio = if (value > 1f) min(maxZoomRatio, value) else max(1f, min(maxZoomRatio, value.coerceIn(0f, 1f) * maxZoomRatio))
+     camera?.cameraControl?.setZoomRatio(targetZoomRatio)
+   }
+ 
+@@ -796,6 +800,29 @@ class ExpoCameraView(
+     return convertedCornerPoints to boundingBoxBundle
+   }
+ 
++  // MemoraTag patch: sends all barcodes of a frame in view coordinates (dp). Consecutive
++  // empty frames are sent once, so JS learns that the codes disappeared without a flood of events.
++  private fun onBarcodesFrame(barcodes: List<BarCodeScannerResult>) {
++    if (!shouldScanBarcodes) return
++    if (barcodes.isEmpty() && !lastFrameHadBarcodes) return
++    lastFrameHadBarcodes = barcodes.isNotEmpty()
++    val list = ArrayList<Bundle>()
++    for (barcode in barcodes) {
++      transformBarcodeScannerResultToViewCoordinates(barcode)
++      val (cornerPoints, boundingBox) = getCornerPointsAndBoundingBox(barcode.cornerPoints, barcode.boundingBox)
++      list.add(
++        Bundle().apply {
++          putString("data", barcode.value.toString())
++          putString("raw", barcode.raw.toString())
++          putString("type", BarcodeType.mapFormatToString(barcode.type))
++          putParcelableArrayList("cornerPoints", cornerPoints)
++          putBundle("bounds", boundingBox)
++        }
++      )
++    }
++    onBarcodesFrame(BarcodesFrameEvent(target = id, barcodes = list))
++  }
++
+   private fun onBarcodeScanned(barcode: BarCodeScannerResult) {
+     if (shouldScanBarcodes) {
+       transformBarcodeScannerResultToViewCoordinates(barcode)
+diff --git a/android/src/main/java/expo/modules/camera/analyzers/BarcodeAnalyzer.kt b/android/src/main/java/expo/modules/camera/analyzers/BarcodeAnalyzer.kt
+index 00a70f6558042febdb4d2fe19001c403bfbff174..99a5b5e9a6eeaded37053171e229f3b496d1f0cd 100644
+--- a/android/src/main/java/expo/modules/camera/analyzers/BarcodeAnalyzer.kt
++++ b/android/src/main/java/expo/modules/camera/analyzers/BarcodeAnalyzer.kt
+@@ -12,7 +12,12 @@ import expo.modules.camera.records.BarcodeType
+ import expo.modules.camera.utils.BarCodeScannerResult
+ 
+ @OptIn(ExperimentalGetImage::class)
+-class BarcodeAnalyzer(formats: List<BarcodeType>, val onComplete: (BarCodeScannerResult) -> Unit) : ImageAnalysis.Analyzer {
++class BarcodeAnalyzer(
++  formats: List<BarcodeType>,
++  val onComplete: (BarCodeScannerResult) -> Unit,
++  // MemoraTag patch: receives every barcode of the frame (also an empty list).
++  val onFrame: ((List<BarCodeScannerResult>) -> Unit)? = null
++) : ImageAnalysis.Analyzer {
+   private val barcodeFormats = if (formats.isEmpty()) {
+     0
+   } else {
+@@ -41,24 +46,20 @@ class BarcodeAnalyzer(formats: List<BarcodeType>, val onComplete: (BarCodeScanne
+ 
+       barcodeScanner.process(image)
+         .addOnSuccessListener { barcodes ->
+-          if (barcodes.isEmpty()) {
+-            return@addOnSuccessListener
+-          }
+-          val barcode = barcodes.first()
+-          val raw = barcode.rawValue ?: barcode.rawBytes?.let { String(it) }
++          val results = barcodes.map { barcode ->
++            val raw = barcode.rawValue ?: barcode.rawBytes?.let { String(it) }
+ 
+-          val cornerPoints = barcode.cornerPoints?.let { points ->
+-            // Pre-allocate array
+-            IntArray(points.size * 2).apply {
+-              points.forEachIndexed { index, point ->
+-                this[index * 2] = point.x
+-                this[index * 2 + 1] = point.y
+-              }
+-            }.toMutableList()
+-          } ?: mutableListOf()
++            val cornerPoints = barcode.cornerPoints?.let { points ->
++              // Pre-allocate array
++              IntArray(points.size * 2).apply {
++                points.forEachIndexed { index, point ->
++                  this[index * 2] = point.x
++                  this[index * 2 + 1] = point.y
++                }
++              }.toMutableList()
++            } ?: mutableListOf()
+ 
+-          val extra = BarCodeScannerResultSerializer.parseExtraDate(barcode)
+-          onComplete(
++            val extra = BarCodeScannerResultSerializer.parseExtraDate(barcode)
+             BarCodeScannerResult(
+               barcode.format,
+               barcode.displayValue,
+@@ -68,7 +69,12 @@ class BarcodeAnalyzer(formats: List<BarcodeType>, val onComplete: (BarCodeScanne
+               effectiveHeight,
+               effectiveWidth
+             )
+-          )
++          }
++          onFrame?.invoke(results)
++          if (results.isEmpty()) {
++            return@addOnSuccessListener
++          }
++          onComplete(results.first())
+         }
+         .addOnFailureListener {
+           Log.d("SCANNER", it.cause?.message ?: "Barcode scanning failed")
+diff --git a/android/src/main/java/expo/modules/camera/common/CommonEvents.kt b/android/src/main/java/expo/modules/camera/common/CommonEvents.kt
+index f31d5136e3870612d7e9c30d7c86ecaa70e4064d..43adc006774334f8359cf620f9401bef0fc8a1f1 100644
+--- a/android/src/main/java/expo/modules/camera/common/CommonEvents.kt
++++ b/android/src/main/java/expo/modules/camera/common/CommonEvents.kt
+@@ -16,6 +16,13 @@ class BarcodeScannedEvent(
+   @Field val extra: Bundle?
+ ) : Record
+ 
++// MemoraTag patch: all barcodes found in one analyzed frame (empty list when they disappear).
++@OptimizedRecord
++class BarcodesFrameEvent(
++  @Field val target: Int,
++  @Field val barcodes: ArrayList<Bundle>
++) : Record
++
+ @OptimizedRecord
+ class CameraMountErrorEvent(
+   @Field val message: String

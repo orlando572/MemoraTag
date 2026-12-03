@@ -1,5 +1,5 @@
 import { decodeNfcIdentifier, encodeNfcIdentifier, type NfcRecord } from './nfc-protocol.ts';
-import { objectIdFromQr } from './qr.ts';
+import { codeFromTag } from './tag.ts';
 
 export interface NfcAdapter {
   isSupported(): Promise<boolean>;
@@ -50,7 +50,7 @@ export class NfcSession {
     return true;
   }
 
-  /** Reads or writes a tag and returns the object id it contains. */
+  /** Reads or writes a tag and returns the short code it contains. */
   async run(mode: 'read' | 'write', value?: string) {
     if (this.busy) throw new Error('BUSY');
     const bytes = mode === 'write' ? encodeNfcIdentifier(value ?? '') : null;
@@ -75,8 +75,9 @@ export class NfcSession {
         this.onPhase?.('reading');
         const decoded = decodeNfcIdentifier(await this.adapter.read());
         if (this.cancelled) throw new Error('CANCELLED');
-        if (!decoded) throw new Error('INVALID_TAG');
-        return decoded;
+        if (decoded.kind === 'legacy') throw new Error('LEGACY_TAG');
+        if (decoded.kind !== 'code') throw new Error('INVALID_TAG');
+        return decoded.code;
       }
       this.onPhase?.('checkingTag');
       const status = await this.adapter.status();
@@ -89,8 +90,8 @@ export class NfcSession {
         await this.adapter.write(bytes);
         this.onPhase?.('verifying');
         const decoded = decodeNfcIdentifier(await this.adapter.read());
-        if (!decoded || decoded !== objectIdFromQr(value ?? '')) throw new Error('VERIFY_FAILED');
-        return decoded;
+        if (decoded.kind !== 'code' || decoded.code !== codeFromTag(value ?? '')) throw new Error('VERIFY_FAILED');
+        return decoded.code;
       } catch { throw new Error('WRITE_UNCONFIRMED'); }
       finally { this.inFlightWrite = false; }
     } catch (error) {

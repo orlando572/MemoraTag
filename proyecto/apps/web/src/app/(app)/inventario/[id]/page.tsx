@@ -115,7 +115,7 @@ export default async function ObjectPage({ params }: { params: Promise<{ id: str
             <CardTitle>Historia</CardTitle>
             <div className="mt-6 space-y-8">
               {archived ? null : <EventComposer objectId={object.id} />}
-              <EventTimeline events={sorted} isAdmin={isAdmin} currentUserId={ctx.userId} />
+              <EventTimeline events={sorted} isAdmin={isAdmin} currentUserId={ctx.userId} archived={archived} />
             </div>
           </Card>
         </div>
@@ -127,7 +127,7 @@ export default async function ObjectPage({ params }: { params: Promise<{ id: str
           </Card>
           <Card className="p-6 md:p-6">
             <CardTitle className="mb-4">Código QR</CardTitle>
-            <ObjectQr id={object.id} name={object.name} code={object.internal_code} />
+            <ObjectQr id={object.id} name={object.name} shortCode={object.short_code} />
           </Card>
           {isAdmin && !archived ? <ArchiveObjectButton id={object.id} name={object.name} /> : null}
         </div>

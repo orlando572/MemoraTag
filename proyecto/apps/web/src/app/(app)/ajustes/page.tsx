@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
+import { AccountName } from '@/features/account/account-name-card';
 import { SignOutButton } from '@/features/auth/sign-out-button';
 import { CompanyCard } from '@/features/organization/company-card';
 import { roleInfo } from '@/features/organization/roles';
@@ -29,7 +30,10 @@ export default async function AjustesPage() {
 
         <Card>
           <CardTitle>Tu cuenta</CardTitle>
-          <dl className="mt-6 grid gap-5 sm:grid-cols-2">
+          <div className="mt-6">
+            <AccountName name={account?.displayName ?? null} />
+          </div>
+          <dl className="mt-6 grid gap-5 border-t border-border pt-6 sm:grid-cols-2">
             <div>
               <dt className="text-sm text-muted-foreground">Correo</dt>
               <dd className="mt-1 break-all font-semibold">{account?.email || '—'}</dd>

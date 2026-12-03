@@ -2,8 +2,9 @@ import * as SQLite from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
 import { removePhoto } from './object-photos';
 import { removeDocument } from './event-document';
+import { newShortCode } from './tag';
 
-export type MemoryObject = { id: string; name: string; description: string; created_at: string; cover_image: string | null; color: string; icon?: string | null; nfc_written_at?: string | null; open_issues?: number; last_maintenance?: string | null; latest_event_title?: string | null; latest_event_date?: string | null; latest_event_type?: EventType | null; latest_event_resolved_at?: string | null };
+export type MemoryObject = { id: string; short_code: string; name: string; description: string; created_at: string; cover_image: string | null; color: string; icon?: string | null; nfc_written_at?: string | null; open_issues?: number; last_maintenance?: string | null; latest_event_title?: string | null; latest_event_date?: string | null; latest_event_type?: EventType | null; latest_event_resolved_at?: string | null };
 export type EventType = 'note' | 'issue' | 'maintenance';
 export type MemoryEvent = { id: string; object_id: string; title: string; description: string; created_at: string; type: EventType; event_date: string; photo: string | null; document_file: string | null; document_name: string | null; resolved_at?: string | null };
 
@@ -42,6 +43,12 @@ export function openDatabase() {
       if (!columns.some((column) => column.name === 'icon')) {
         await db.execAsync('ALTER TABLE objects ADD COLUMN icon TEXT');
       }
+      if (!columns.some((column) => column.name === 'short_code')) {
+        // Short codes replace the old label format, so every NFC tag written before must be written again.
+        await db.execAsync('ALTER TABLE objects ADD COLUMN short_code TEXT; UPDATE objects SET nfc_written_at = NULL;');
+      }
+      await db.execAsync('CREATE UNIQUE INDEX IF NOT EXISTS objects_short_code ON objects(short_code)');
+      await assignMissingCodes(db);
       const profileColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(local_profile)');
       if (!profileColumns.some((column) => column.name === 'onboarding_done')) {
         await db.execAsync('ALTER TABLE local_profile ADD COLUMN onboarding_done INTEGER NOT NULL DEFAULT 0');
@@ -112,6 +119,27 @@ function newId() {
   return Crypto.randomUUID();
 }
 
+type CodeDb = Pick<SQLite.SQLiteDatabase, 'getAllAsync' | 'runAsync'>;
+
+/** Gives a short code to every object without one (objects from before codes, or from old backups). */
+export async function assignMissingCodes(db: CodeDb) {
+  const withoutCode = await db.getAllAsync<{ id: string }>('SELECT id FROM objects WHERE short_code IS NULL');
+  for (const { id } of withoutCode) await withNewCode((code) => db.runAsync('UPDATE objects SET short_code = ? WHERE id = ?', code, id));
+}
+
+/** Runs `save` with a fresh short code, drawing another one if the unique index rejects it. */
+export async function withNewCode<T>(save: (code: string) => Promise<T>): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    const code = newShortCode((count) => Crypto.getRandomBytes(count));
+    try {
+      await save(code);
+      return code;
+    } catch (error) {
+      if (attempt >= 5 || !/UNIQUE/i.test(String(error))) throw error;
+    }
+  }
+}
+
 // The most recent event of an object (by date) and its state, shown on the home cards. `resolved_at` lets a
 // card show a resolved incident as resolved, the same way the object screen does.
 const LATEST_EVENT = `
@@ -137,10 +165,17 @@ export async function listArchivedObjects() {
 }
 
 export async function findActiveObject(id: string) {
-  return (await openDatabase()).getFirstAsync<MemoryObject>(`SELECT id, name, description, created_at, cover_image, color, icon, nfc_written_at,
+  return (await openDatabase()).getFirstAsync<MemoryObject>(`SELECT id, short_code, name, description, created_at, cover_image, color, icon, nfc_written_at,
+    ${LATEST_EVENT}
     (SELECT count(*) FROM events WHERE events.object_id = objects.id AND type = 'issue' AND resolved_at IS NULL) AS open_issues,
     (SELECT max(event_date) FROM events WHERE events.object_id = objects.id AND type = 'maintenance') AS last_maintenance
     FROM objects WHERE id = ? AND archived_at IS NULL`, id);
+}
+
+/** Object of this device with the given short code (QR or NFC), archived or not. */
+export async function findObjectByCode(code: string) {
+  const row = await (await openDatabase()).getFirstAsync<{ id: string; archived_at: string | null }>('SELECT id, archived_at FROM objects WHERE short_code = ?', code);
+  return row ? { id: row.id, archived: !!row.archived_at } : null;
 }
 
 /** Distinguishes an archived object from one that does not exist on this device. */
@@ -156,7 +191,9 @@ export async function listEvents(objectId: string) {
 /** Creates an object and returns its id. */
 export async function createObject(name: string, description: string, coverImage: string | null, color: string, icon: string | null = null) {
   const id = newId();
-  await (await openDatabase()).runAsync('INSERT INTO objects (id, name, description, created_at, cover_image, color, icon) VALUES (?, ?, ?, ?, ?, ?, ?)', id, name, description, new Date().toISOString(), coverImage, color, icon);
+  const db = await openDatabase();
+  const createdAt = new Date().toISOString();
+  await withNewCode((code) => db.runAsync('INSERT INTO objects (id, short_code, name, description, created_at, cover_image, color, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, code, name, description, createdAt, coverImage, color, icon));
   return id;
 }
 

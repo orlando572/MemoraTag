@@ -17,7 +17,9 @@ import { cn } from '@/lib/utils';
 import { eventTypes } from './event-types';
 import { ACCEPT, formatBytes, validateFile } from './files';
 
-const selectable: EventType[] = ['note', 'issue', 'maintenance', 'resolved', 'photo', 'document'];
+// Incidents are closed from the timeline («Marcar resuelta»), so «Incidencia resuelta» is no longer a type to create.
+const selectable: CreatableEventType[] = ['note', 'issue', 'maintenance', 'photo', 'document'];
+type CreatableEventType = Exclude<EventType, 'resolved'>;
 
 type Picked = { key: string; file: File; status: 'pending' | 'uploading' | 'done' | 'error'; error?: string };
 
@@ -32,7 +34,7 @@ export function EventForm({ objectId, disabled, onSaved }: { objectId: string; d
   const router = useRouter();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
-  const [type, setType] = useState<EventType>('note');
+  const [type, setType] = useState<CreatableEventType>('note');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState('');
@@ -146,7 +148,7 @@ export function EventForm({ objectId, disabled, onSaved }: { objectId: string; d
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="ev-type" label="Tipo">
           {(p) => (
-            <Select {...p} value={type} disabled={locked} onChange={(e) => setType(e.target.value as EventType)}>
+            <Select {...p} value={type} disabled={locked} onChange={(e) => setType(e.target.value as CreatableEventType)}>
               {selectable.map((key) => (
                 <option key={key} value={key}>
                   {eventTypes[key].label}

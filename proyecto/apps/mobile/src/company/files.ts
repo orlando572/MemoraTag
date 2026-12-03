@@ -36,6 +36,14 @@ export function canWriteNfc(role: string | null | undefined) {
   return role === 'admin';
 }
 
+/** Members edit their own events; admins edit any. */
+export function canEditEvent(role: string | null | undefined, authorId: string, userId: string | null | undefined) {
+  return role === 'admin' || (!!userId && authorId === userId);
+}
+
+/** Only admins delete events. */
+export const canDeleteEvent = (role: string | null | undefined) => role === 'admin';
+
 /** Only company admins may create objects from the phone (the backend enforces it too). */
 export function canCreateObjects(role: string | null | undefined) {
   return role === 'admin';

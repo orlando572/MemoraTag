@@ -100,3 +100,8 @@ INSERT INTO public.events (id, object_id, type, title, description, event_date, 
 INSERT INTO public.organization_members (id, organization_id, user_id, role, created_at, deleted_at) VALUES ('624bd26c-eeab-44ed-b6ae-b50273fff4af', '5719ae19-5f42-4bb9-ad99-5ead75532ab8', 'cb8c4724-8fd2-47d9-8cf8-9e1c2e3fae1d', 'admin', '2026-11-26 03:42:49.639937+00', NULL) ON CONFLICT DO NOTHING;
 INSERT INTO public.organization_members (id, organization_id, user_id, role, created_at, deleted_at) VALUES ('64cb9c19-b258-4cc6-abca-80350dbde3dc', '5719ae19-5f42-4bb9-ad99-5ead75532ab8', '8f223bf4-445f-4475-97a6-466b1686d7a0', 'member', '2026-11-26 03:55:26.639415+00', NULL) ON CONFLICT DO NOTHING;
 INSERT INTO public.organization_members (id, organization_id, user_id, role, created_at, deleted_at) VALUES ('d22966ad-4832-4b28-8db8-b56030d6f46c', '6a7ee16a-cfe3-43cb-8dca-ea6e5bd1a46e', '60e4bd2a-2844-4a97-a7b3-d287073dd099', 'admin', '2026-11-26 05:16:00.48892+00', NULL) ON CONFLICT DO NOTHING;
+
+-- Display names of the test accounts (migration 0007).
+UPDATE public.profiles SET display_name = 'Admin AgroRenta' WHERE id = 'cb8c4724-8fd2-47d9-8cf8-9e1c2e3fae1d' AND display_name IS NULL;
+UPDATE public.profiles SET display_name = 'Miembro AgroRenta' WHERE id = '8f223bf4-445f-4475-97a6-466b1686d7a0' AND display_name IS NULL;
+UPDATE public.profiles SET display_name = 'Admin Taller Prueba' WHERE id = '60e4bd2a-2844-4a97-a7b3-d287073dd099' AND display_name IS NULL;

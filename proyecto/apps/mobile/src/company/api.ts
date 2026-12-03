@@ -1,9 +1,10 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { EventFileSchema, InventoryObjectSchema, OrganizationSummarySchema, ObjectEventSchema, OrganizationSchema, type ChangeStatusInput, type CreateEventInput, type CreateObjectInput } from '@memoratag/contracts';
+import { EventFileSchema, InventoryObjectSchema, ObjectCardSchema, OrganizationSummarySchema, ObjectEventSchema, OrganizationSchema, ProfileSchema, type ChangeStatusInput, type CreateEventInput, type CreateObjectInput, type UpdateEventInput } from '@memoratag/contracts';
 import { CompanyError, kindFromStatus } from './errors';
 import { buildQuery, type CompanyFilters } from './filters';
 import { apiUrl, supabase } from './supabase';
 import { lookupOutcome, type LookupOutcome } from './scan';
+import type { CompanyLookup } from '../augmented/cards';
 
 async function token() {
   if (!supabase) throw new CompanyError('auth');
@@ -35,6 +36,10 @@ async function request<T>(path: string, schema: Schema<T>, init?: { method?: str
 
 export const listOrganizations = () => request('/organizations', OrganizationSchema.array());
 
+/** The signed-in account and its display name (the name the team sees instead of the email). */
+export const getProfile = () => request('/me', ProfileSchema);
+export const updateDisplayName = (displayName: string) => request('/me', ProfileSchema, { method: 'PATCH', body: { display_name: displayName } });
+
 export const listObjects = (orgId: string, filters: CompanyFilters) =>
   request(`/organizations/${orgId}/objects${buildQuery(filters)}`, InventoryObjectSchema.array());
 
@@ -49,6 +54,48 @@ export const changeStatus = (id: string, status: ChangeStatusInput['status']) =>
 
 export const addEvent = (id: string, input: CreateEventInput) =>
   request(`/objects/${id}/events`, ObjectEventSchema, { method: 'POST', body: input });
+
+/** Marks an incident as resolved (admins and members). */
+export const resolveEvent = (eventId: string) => request(`/events/${eventId}/resolve`, ObjectEventSchema, { method: 'POST' });
+
+/** Reopens a resolved incident. */
+/** Edits title, description or date of an event (its author or an admin). */
+export const updateEvent = (eventId: string, input: UpdateEventInput) => request(`/events/${eventId}`, ObjectEventSchema, { method: 'PATCH', body: input });
+
+/** Deletes an event (admins only). The backend answers 204 without a body. */
+export async function deleteEvent(eventId: string) {
+  const response = await send(`/events/${eventId}`, { method: 'DELETE' });
+  if (!response.ok) throw new CompanyError(kindFromStatus(response.status));
+}
+
+export const reopenEvent = (eventId: string) => request(`/events/${eventId}/reopen`, ObjectEventSchema, { method: 'POST' });
+
+/**
+ * Cards of the augmented view for short codes that are not on the phone. Never throws:
+ * without a company session the answer is «none», without connection «offline».
+ */
+export async function companyCards(codes: string[], timeoutMs = LOOKUP_TIMEOUT_MS): Promise<CompanyLookup> {
+  if (!supabase || codes.length === 0) return { kind: 'none' };
+  const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+  if (!data.session) return { kind: 'none' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${apiUrl}/objects/cards`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${data.session.access_token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return { kind: response.status === 401 ? 'none' : 'error' };
+    const parsed = ObjectCardSchema.array().safeParse(await response.json().catch(() => null));
+    return parsed.success ? { kind: 'ok', cards: parsed.data } : { kind: 'error' };
+  } catch {
+    return { kind: 'offline' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Longest wait for the company when resolving a scan, so a weak signal never leaves the scanner hanging. */
 export const LOOKUP_TIMEOUT_MS = 8000;
@@ -65,6 +112,26 @@ export async function lookupCompanyObject(id: string, timeoutMs = LOOKUP_TIMEOUT
     return lookupOutcome(response.status);
   } catch {
     return controller.signal.aborted ? 'timeout' : lookupOutcome(null);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Finds a company object by the short code of its QR or NFC tag. Never throws, like lookupCompanyObject. */
+export async function lookupCompanyByCode(code: string, timeoutMs = LOOKUP_TIMEOUT_MS): Promise<{ outcome: LookupOutcome; id?: string }> {
+  if (!supabase) return { outcome: 'missing' };
+  const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+  if (!data.session) return { outcome: 'missing' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${apiUrl}/objects/by-code/${encodeURIComponent(code)}`, { headers: { Authorization: `Bearer ${data.session.access_token}`, Accept: 'application/json' }, signal: controller.signal });
+    const outcome = lookupOutcome(response.status);
+    if (outcome !== 'company') return { outcome };
+    const parsed = InventoryObjectSchema.safeParse(await response.json().catch(() => null));
+    return parsed.success ? { outcome, id: parsed.data.id } : { outcome: 'error' };
+  } catch {
+    return { outcome: controller.signal.aborted ? 'timeout' : lookupOutcome(null) };
   } finally {
     clearTimeout(timer);
   }

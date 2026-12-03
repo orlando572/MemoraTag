@@ -6,6 +6,7 @@ import { useFeedback } from '../ui/feedback/FeedbackProvider';
 import { useStyles, useTheme } from '../ui/theme';
 import { space, type, type Palette } from '../ui/tokens';
 import { useCompany } from './CompanyProvider';
+import { DisplayNameEditor } from './DisplayNameEditor';
 import { showJoinHelp } from './nfc';
 
 /** Content of the «Cuenta de empresa» section in Ajustes: sign in / sign out. Sign-up happens on the web. */
@@ -25,6 +26,7 @@ export function AccountSection() {
     return <>
       <View style={s.row}><Ionicons name="checkmark-circle" size={22} color={c.success} /><Text style={s.label}>Sesión iniciada</Text></View>
       {!!company.email && <Text style={s.hint}>{company.email}</Text>}
+      <DisplayNameEditor />
       {company.org
         ? <View style={s.row}>
             <Ionicons name="business-outline" size={22} color={c.ink} />

@@ -14,9 +14,9 @@ import { roleInfo } from '@/features/organization/roles';
 import { cn } from '@/lib/utils';
 import { itemsFor } from './nav';
 
-type ShellProps = { organizationName: string; role: Role; email: string; children: React.ReactNode };
+type ShellProps = { organizationName: string; role: Role; email: string; displayName: string | null; children: React.ReactNode };
 
-function SidebarContent({ organizationName, role, email, onNavigate }: Omit<ShellProps, 'children'> & { onNavigate?: () => void }) {
+function SidebarContent({ organizationName, role, email, displayName, onNavigate }: Omit<ShellProps, 'children'> & { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { label, icon: RoleIcon } = roleInfo[role];
   return (
@@ -65,9 +65,12 @@ function SidebarContent({ organizationName, role, email, onNavigate }: Omit<Shel
       </nav>
 
       <div className="border-t border-border pt-4">
-        <p className="truncate px-2 pb-3 text-xs text-muted-foreground" title={email}>
-          {email}
-        </p>
+        <div className="px-2 pb-3">
+          {displayName ? <p className="truncate text-sm font-semibold">{displayName}</p> : null}
+          <p className="truncate text-xs text-muted-foreground" title={email}>
+            {email}
+          </p>
+        </div>
         <SignOutButton variant="ghost" className="w-full justify-start" />
       </div>
     </div>

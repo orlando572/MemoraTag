@@ -6,9 +6,10 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useNavigation } from 'expo-router';
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, NavBar, Screen, TextField } from './ui/components';
+import { KeyboardScrollView } from './ui/keyboard-scroll';
 import { useStyles, useTheme } from './ui/theme';
 import { radius, space, type, type Palette } from './ui/tokens';
 import { saveLocalName, type ThemeMode } from './storage';
@@ -186,7 +187,7 @@ export function Settings({ name, onNameChange, onImported, onShowTutorial, theme
     <NavBar title="Ajustes y ayuda" disabled={busy || saving} />
     {busy && <View accessibilityLiveRegion="polite" style={styles.progress}><ActivityIndicator color={c.primary} /><Text style={styles.progressText}>{operationStatus} No cierres la aplicación.</Text></View>}
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView pointerEvents={busy ? 'none' : 'auto'} accessibilityElementsHidden={busy} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) + space.xl }]}>
+    <KeyboardScrollView pointerEvents={busy ? 'none' : 'auto'} accessibilityElementsHidden={busy} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) + space.xl }]}>
       <Section title="Tu perfil" icon="person-circle-outline">
         <TextField ref={nameInput} label="Nombre" value={draft} maxLength={60} editable={!saving} autoCapitalize="words" flush
           error={nameError ? 'Escribe tu nombre para continuar.' : undefined} onChangeText={(value) => { setDraft(value); if (value.trim()) setNameError(false); }} style={{ marginBottom: 0 }} />
@@ -270,9 +271,12 @@ export function Settings({ name, onNameChange, onImported, onShowTutorial, theme
 
       <Section title="Acerca de MemoraTag" icon="information-circle-outline">
         <Info label="Versión" value={Constants.expoConfig?.version ?? 'No disponible'} />
-        <Text style={styles.hint}>Tus datos están solo en este teléfono. Haz un respaldo de vez en cuando.</Text>
+        {/* With a company session, company objects live on the server; only personal ones stay on the phone. */}
+        <Text style={styles.hint}>{company.state === 'signedIn'
+          ? 'Tus objetos personales están solo en este teléfono: haz un respaldo de vez en cuando. Los objetos de tu empresa se guardan en la nube y los ve todo tu equipo.'
+          : 'Tus datos están solo en este teléfono. Haz un respaldo de vez en cuando.'}</Text>
       </Section>
-    </ScrollView>
+    </KeyboardScrollView>
     </KeyboardAvoidingView>
   </Screen>;
 }

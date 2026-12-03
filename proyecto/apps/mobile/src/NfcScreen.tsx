@@ -4,12 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { router, useNavigation } from 'expo-router';
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Platform, ScrollView, Text, View } from 'react-native';
 import { NfcSession, type NfcAdapter, type NfcPhase } from './nfc-session';
-import { objectLink } from './qr';
-import { lookupCompanyObject } from './company/api';
 import { needsReplaceConfirm } from './company/nfc';
-import { lookupMessages, scanTarget } from './company/scan';
-import { companyConfigured } from './company/supabase';
-import { findActiveObject, markNfcWritten, objectState, type MemoryObject } from './storage';
+import { resolveCode } from './resolve-tag';
+import { markNfcWritten, type MemoryObject } from './storage';
+import { LEGACY_NFC_MESSAGE, tagLink } from './tag';
 import { useFeedback } from './ui/feedback/FeedbackProvider';
 import { haptic } from './ui/feedback/haptics';
 import { Button, NavBar, Screen } from './ui/components';
@@ -39,6 +37,7 @@ const messages: Record<string, string> = {
   UNSUPPORTED: 'Este dispositivo no admite NFC.',
   DISABLED: 'Activa NFC en los ajustes del dispositivo y vuelve a intentarlo.',
   INVALID_TAG: 'Esta etiqueta está vacía o no es de MemoraTag. Puedes vincularla desde un objeto.',
+  LEGACY_TAG: LEGACY_NFC_MESSAGE,
   READ_ONLY: 'La etiqueta no permite escritura o no se pudo comprobar.',
   CAPACITY: 'La etiqueta no tiene espacio suficiente.',
   NO_TAG: 'No se pudo leer la etiqueta. Vuelve a intentarlo.',
@@ -47,7 +46,7 @@ const messages: Record<string, string> = {
   BUSY: 'Ya hay una operación NFC en curso.',
 };
 
-export function NfcScreen({ object, company, onCompanyWritten, onFound, onCompanyFound, onWritten }: { object?: Pick<MemoryObject, 'id' | 'name'> & { nfc_written_at?: string | null }; /** Company object: the tag is written but nothing is stored locally. */ company?: boolean; /** Company only: called after the tag is verified (e.g. to tell the backend). */ onCompanyWritten?: (id: string) => Promise<unknown>; onFound?: (object: MemoryObject) => void; onCompanyFound?: (id: string) => void; onWritten?: (at: string) => void }) {
+export function NfcScreen({ object, company, onCompanyWritten, onFound, onCompanyFound, onWritten }: { object?: Pick<MemoryObject, 'id' | 'name' | 'short_code'> & { nfc_written_at?: string | null }; /** Company object: the tag is written but nothing is stored locally. */ company?: boolean; /** Company only: called after the tag is verified (e.g. to tell the backend). */ onCompanyWritten?: (id: string) => Promise<unknown>; onFound?: (id: string) => void; onCompanyFound?: (id: string) => void; onWritten?: (at: string) => void }) {
   const Alert = useFeedback();
   const { c } = useTheme();
   const styles = useStyles(makeStyles);
@@ -112,7 +111,7 @@ export function NfcScreen({ object, company, onCompanyWritten, onFound, onCompan
       const phaseMessages: Record<NfcPhase, string> = { checking: 'Comprobando NFC…', waiting: 'Esperando etiqueta. Acércala al teléfono.', reading: 'Leyendo etiqueta…', checkingTag: 'Comprobando etiqueta…', writing: 'Escribiendo… Mantén la etiqueta cerca.', verifying: 'Verificando… Mantén la etiqueta cerca.' };
       const current = new NfcSession(adapter, (value) => { if (alive.current) { setPhase(value); if (value === 'waiting') announce(phaseMessages[value]); else setStatus(phaseMessages[value]); } });
       session.current = current;
-      const id = await current.run(object ? 'write' : 'read', object ? objectLink(object.id) : undefined);
+      const code = await current.run(object ? 'write' : 'read', object ? tagLink(object.short_code) : undefined);
       if (!alive.current) return;
       if (object) {
         const at = company ? null : await markNfcWritten(object.id).catch(() => null);
@@ -125,24 +124,16 @@ export function NfcScreen({ object, company, onCompanyWritten, onFound, onCompan
         announce('Etiqueta escrita y verificada. Acércala al teléfono, incluso con la app cerrada, para abrir este objeto.');
       }
       else {
-        // The phone is always checked first: it is instant and works offline.
-        const found = await findActiveObject(id);
+        // The phone is checked first (instant, offline); then the company, when there is a session.
+        const found = await resolveCode(code, () => { if (alive.current) setStatus('Buscando en tu empresa…'); });
         if (!alive.current) return;
-        if (found) { haptic.success(); onFound?.(found); }
-        else {
-          const state = await objectState(id).catch(() => 'missing' as const);
-          if (!alive.current) return;
-          // Not stored here: ask the company (only with a company session) before reporting it missing.
-          const target = scanTarget(state === 'archived' ? 'archived' : 'missing', companyConfigured && !!onCompanyFound);
-          if (target === 'company-lookup') setStatus('Buscando en tu empresa…');
-          const outcome = target === 'company-lookup' ? await lookupCompanyObject(id) : 'missing';
-          if (!alive.current) return;
-          if (outcome === 'company') { haptic.success(); onCompanyFound?.(id); return; }
-          haptic.warning();
-          setResult('error');
-          setArchivedFound(state === 'archived');
-          announce(state === 'archived' ? 'Este objeto está archivado. Restáuralo desde «Objetos archivados» para ver su historia.' : outcome === 'missing' ? 'Este objeto no está guardado en este teléfono. Puede haberse creado en otro dispositivo.' : lookupMessages[outcome]);
-        }
+        if (found.kind === 'local') { haptic.success(); onFound?.(found.id); return; }
+        if (found.kind === 'company' && onCompanyFound) { haptic.success(); onCompanyFound(found.id); return; }
+        haptic.warning();
+        setResult('error');
+        setArchivedFound(!!(found.kind === 'problem' && found.archived));
+        // A company object found without onCompanyFound (never happens today) is reported as missing here.
+        announce(found.kind !== 'problem' ? 'Este objeto no está guardado en este teléfono.' : found.archived ? 'Este objeto está archivado. Restáuralo desde «Objetos archivados» para ver su historia.' : found.text);
       }
     } catch (error) {
       if (alive.current) {

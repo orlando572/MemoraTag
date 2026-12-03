@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { QrScreenView } from '../../../src/QrCard';
-import { objectLink } from '../../../src/qr';
+import { tagLink } from '../../../src/tag';
 import { findActiveObject, type MemoryObject } from '../../../src/storage';
 import { ErrorMessage, Loading, NavBar, Screen } from '../../../src/ui/components';
 
@@ -12,5 +12,5 @@ export default function QrScreen() {
 
   if (object === undefined) return <Screen><NavBar title="Código QR" /><Loading /></Screen>;
   if (!object) return <Screen><NavBar title="Código QR" /><ErrorMessage text="Este objeto ya no está disponible." /></Screen>;
-  return <QrScreenView name={object.name} value={objectLink(object.id)} />;
+  return <QrScreenView name={object.name} value={tagLink(object.short_code)} />;
 }

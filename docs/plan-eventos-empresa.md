@@ -1,6 +1,6 @@
 # Plan: resolver y editar eventos de empresa, y pulido del modo empresa móvil
 
-> **Estado: previsto, no implementado.** Este documento describe la siguiente mejora acordada. Su implementación quedó a medias y no forma parte de esta entrega.
+> **Estado: implementado en parte.** «Marcar resuelta / Reabrir», «Resuelta por …» y el contador exacto están implementados como fase 0 de [plan-vista-aumentada.md](plan-vista-aumentada.md) (migración `0005_incidencias_resueltas.sql`). Editar y eliminar eventos están implementados en web y móvil (migración `0008_eventos_editar.sql`, `PATCH` y `DELETE /events/:id`, marca «Editado»). Los 7 puntos de «Pulido del modo empresa móvil» también están implementados, junto con la historia agrupada por mes, los filtros por tipo y el autor de cada evento; el inicio de empresa no se pasó a dos filas fijas, sino a chips que saltan de línea.
 
 ## Contexto
 

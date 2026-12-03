@@ -1,48 +1,44 @@
 'use client';
 
-import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { objectLink } from './qr';
+import { qrPngUrl, qrSvgUrl, tagLink } from './qr';
+import { useTagPrinter } from './tag-sheet';
 
-type Props = { id: string; name: string; code?: string | null };
+type Props = { id: string; name: string; shortCode?: string | null };
 
 const slug = (text: string) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'objeto';
 
-export function ObjectQr({ id, name, code }: Props) {
+export function ObjectQr({ id, name, shortCode }: Props) {
   const [src, setSrc] = useState<string | null>(null);
-  const link = objectLink(id);
+  const { print, printing, sheet } = useTagPrinter();
+  const link = shortCode ? tagLink(shortCode) : null;
 
   useEffect(() => {
+    if (!link) return;
     let active = true;
-    // Always dark on white so it scans in either theme.
-    QRCode.toDataURL(link, { width: 1024, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#FFFFFF' } }).then((url) => active && setSrc(url));
+    qrSvgUrl(link).then((url) => active && setSrc(url));
     return () => {
       active = false;
     };
   }, [link]);
 
-  function download() {
-    if (!src) return;
+  async function download() {
+    if (!link) return;
     const anchor = document.createElement('a');
-    anchor.href = src;
+    anchor.href = await qrPngUrl(link);
     anchor.download = `qr-${slug(name)}.png`;
     anchor.click();
   }
 
-  function print() {
-    const root = document.documentElement;
-    root.dataset.print = 'label';
-    window.addEventListener('afterprint', () => delete root.dataset.print, { once: true });
-    window.print();
-  }
+  if (!shortCode) return <p className="text-sm text-muted-foreground">Este objeto todavía no tiene código QR.</p>;
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[220px] rounded-lg border border-border bg-white p-2">
+      <div className="mx-auto w-full max-w-[220px] rounded-lg border border-border bg-white p-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {src ? <img src={src} alt={`Código QR de ${name}`} className="aspect-square w-full" /> : <div className="aspect-square w-full" />}
+        {src ? <img src={src} alt={`Código QR de ${name}`} className="aspect-square w-full [image-rendering:pixelated]" /> : <div className="aspect-square w-full" />}
       </div>
       <p className="mt-3 text-center text-xs text-muted-foreground">La app móvil abre este objeto al escanearlo.</p>
       <div className="mt-4 flex flex-col gap-2">
@@ -50,18 +46,12 @@ export function ObjectQr({ id, name, code }: Props) {
           <Download aria-hidden />
           Descargar QR (PNG)
         </Button>
-        <Button variant="secondary" onClick={print} disabled={!src}>
+        <Button variant="secondary" onClick={() => print([{ id, name, shortCode }])} disabled={!src || printing}>
           <Printer aria-hidden />
           Imprimir etiqueta
         </Button>
       </div>
-
-      <div className="print-label" aria-hidden>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {src ? <img src={src} alt="" style={{ width: '6cm', height: '6cm' }} /> : null}
-        <strong style={{ fontSize: 22 }}>{name}</strong>
-        {code ? <span style={{ fontSize: 16 }}>{code}</span> : null}
-      </div>
+      {sheet}
     </div>
   );
 }

@@ -4,11 +4,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { lookupCompanyObject } from './company/api';
-import { lookupMessages, scanTarget } from './company/scan';
-import { companyConfigured } from './company/supabase';
-import { objectIdFromQr } from './qr';
-import { findActiveObject, objectState } from './storage';
+import { resolutionPath, resolveQr as resolveQrValue } from './resolve-tag';
+import { readTag } from './tag';
 import { Button, NavBar, Screen } from './ui/components';
 import { haptic } from './ui/feedback/haptics';
 import { useStyles, useTheme } from './ui/theme';
@@ -26,29 +23,17 @@ export function Scanner() {
   const locked = useRef(false);
 
   async function resolveQr(data: string) {
-    const id = objectIdFromQr(data);
-    if (!id) { haptic.error(); setProblem({ text: 'Este código no es de MemoraTag.' }); return; }
     try {
-      // The phone is always checked first: it is instant and works offline. Ids never clash with company ones.
-      const object = await findActiveObject(id);
-      if (!object) {
-        haptic.warning();
-        const state = await objectState(id).catch(() => 'missing' as const);
-        const target = scanTarget(state === 'archived' ? 'archived' : 'missing', companyConfigured);
-        if (target === 'archived') { setProblem({ text: 'Este objeto está archivado. Restáuralo para ver su historia.', archived: true }); return; }
-        // Not stored here: it may be a company object (needs a company session; without one this says «missing»).
-        let outcome: Awaited<ReturnType<typeof lookupCompanyObject>> = 'missing';
-        if (target === 'company-lookup') {
-          setSearching(true);
-          try { outcome = await lookupCompanyObject(id); } finally { setSearching(false); }
-        }
-        if (outcome === 'company') { haptic.success(); router.replace(`/empresa/objeto/${id}`); return; }
-        setProblem({ text: lookupMessages[outcome] });
+      const result = await resolveQrValue(data, () => setSearching(true));
+      setSearching(false);
+      if (result.kind === 'problem') {
+        if (result.archived) haptic.warning(); else haptic.error();
+        setProblem({ text: result.text, archived: result.archived });
         return;
       }
       haptic.success();
-      router.replace(`/object/${object.id}`);
-    } catch { haptic.error(); setProblem({ text: 'No se pudo consultar el almacenamiento. Vuelve a intentarlo.' }); }
+      router.replace(resolutionPath(result));
+    } catch { setSearching(false); haptic.error(); setProblem({ text: 'No se pudo consultar el almacenamiento. Vuelve a intentarlo.' }); }
   }
 
   async function scan(data: string) {
@@ -66,8 +51,8 @@ export function Scanner() {
       if (result.canceled) { locked.current = false; return; }
       const codes = await scanFromURLAsync(result.assets[0].uri, ['qr']);
       if (codes.length === 0) { haptic.error(); setProblem({ text: 'No hay un código QR en esta imagen.' }); return; }
-      // Prefer a MemoraTag QR when an image contains several codes.
-      const code = codes.find((item) => objectIdFromQr(item.data)) ?? codes[0];
+      // Prefer a MemoraTag QR (then an old MemoraTag one, to explain it) when an image contains several codes.
+      const code = codes.find((item) => readTag(item.data).kind === 'code') ?? codes.find((item) => readTag(item.data).kind === 'legacy') ?? codes[0];
       await resolveQr(code.data);
     } catch { haptic.error(); setProblem({ text: 'No se pudo leer la imagen. Elige otra y vuelve a intentarlo.' }); }
     finally { setBusy(false); }

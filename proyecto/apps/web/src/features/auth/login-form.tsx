@@ -5,13 +5,14 @@ import { useState, type FormEvent } from 'react';
 import { LoaderCircle, MailCheck } from 'lucide-react';
 import { ErrorAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Field, RequiredNote, focusFirstError } from '@/components/ui/field';
+import { Field, focusFirstError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
+import { displayNameProblem } from '@/features/account/display-name-form';
 import { createClient } from '@/lib/supabase/client';
 
 type Mode = 'login' | 'signup';
-type Errors = { email?: string; password?: string };
+type Errors = { name?: string; email?: string; password?: string };
 
 function translate(message: string) {
   const text = message.toLowerCase();
@@ -38,6 +39,7 @@ function validate(email: string, password: string): Errors {
 export function LoginForm() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Errors>({});
@@ -50,13 +52,20 @@ export function LoginForm() {
     setError(null);
     setNotice(null);
     const found = validate(email, password);
+    // Sign-up also asks for the name the team will see instead of the email.
+    if (mode === 'signup') {
+      const problem = displayNameProblem(name);
+      if (problem) found.name = problem;
+    }
     setErrors(found);
-    if (found.email || found.password) return focusFirstError(found, ['email', 'password']);
+    if (found.name || found.email || found.password) return focusFirstError(found, ['name', 'email', 'password']);
     setBusy(true);
     const supabase = createClient();
     const credentials = { email: email.trim(), password };
     const { data, error: failure } =
-      mode === 'login' ? await supabase.auth.signInWithPassword(credentials) : await supabase.auth.signUp(credentials);
+      mode === 'login'
+        ? await supabase.auth.signInWithPassword(credentials)
+        : await supabase.auth.signUp({ ...credentials, options: { data: { display_name: name.trim() } } });
     setBusy(false);
     if (failure) return setError(translate(failure.message));
     if (data.session) {
@@ -74,17 +83,21 @@ export function LoginForm() {
         {signup ? 'Crea tu cuenta' : 'Tu empresa, con memoria'}
       </h1>
       <p className="mt-3 max-w-md text-center text-lg text-muted-foreground">
-        {signup ? 'Regístrate con tu correo. Después eliges si crear tu empresa o unirte a una.' : 'Entra para gestionar tu inventario y tu equipo.'}
+        {signup ? 'Regístrate con tu nombre y tu correo. Después eliges si crear tu empresa o unirte a una.' : 'Entra para gestionar tu inventario y tu equipo.'}
       </p>
       <div className="mt-8 w-full max-w-[440px] rounded-xl border border-border bg-card p-6 md:p-8 lg:mt-10">
         <form onSubmit={onSubmit} noValidate className="space-y-6">
+          {signup ? (
+            <Field id="name" label="Tu nombre" required error={errors.name} hint="Lo verá tu equipo en lugar de tu correo.">
+              {(p) => <Input {...p} autoComplete="name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Por ejemplo, Ana Torres" />}
+            </Field>
+          ) : null}
           <Field id="email" label="Correo electrónico" required error={errors.email}>
             {(p) => <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@empresa.com" />}
           </Field>
           <Field id="password" label="Contraseña" required error={errors.password} hint={signup ? 'Mínimo 6 caracteres.' : undefined}>
             {(p) => <PasswordInput {...p} autoComplete={signup ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />}
           </Field>
-          <RequiredNote />
           {error ? <ErrorAlert>{error}</ErrorAlert> : null}
           {notice ? (
             <div role="status" className="flex items-start gap-2.5 rounded-md bg-success-soft px-4 py-3 text-sm font-medium text-success">
