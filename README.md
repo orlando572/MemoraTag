@@ -1,95 +1,95 @@
 # MemoraTag
 
-MemoraTag es una aplicación en desarrollo para conservar la memoria digital de objetos físicos. Su objetivo es facilitar la consulta y el registro de acontecimientos mediante una línea de tiempo accesible desde el objeto mediante QR y NFC.
+MemoraTag conserva la memoria digital de objetos físicos. Cada objeto tiene una línea de tiempo con notas, incidencias y mantenimientos, con sus fotos y documentos, y se abre directamente desde el propio objeto con un código QR o una etiqueta NFC.
 
-El proyecto apoya un artículo de investigación centrado en el diseño y la evaluación de una interfaz móvil orientada a eventos para usuarios cotidianos.
+El proyecto acompaña el artículo *Diseño y evaluación de una interfaz móvil orientada a eventos para la gestión de la memoria digital de objetos físicos mediante interacción QR y NFC* (Universidad Tecnológica del Perú, Arequipa).
 
-## Alcance previsto
+## Componentes
 
-- Crear objetos y registrar notas, incidencias, mantenimientos, fotografías y archivos de hasta 5 MB.
-- Identificar objetos mediante QR y leer y escribir etiquetas NFC.
-- Usar la app móvil sin conexión y sin cuenta, con sincronización posterior al vincular una cuenta.
-- Mantener los objetos privados por defecto o publicarlos para consulta desde un navegador.
-- Gestionar objetos y eventos desde una plataforma web sencilla.
+| Componente | Tecnología | Carpeta |
+|---|---|---|
+| App móvil (Android) | Expo, React Native, TypeScript, SQLite | [`proyecto/apps/mobile`](proyecto/apps/mobile) |
+| Plataforma web de empresas | Next.js, Tailwind CSS, shadcn/ui | [`proyecto/apps/web`](proyecto/apps/web) |
+| Backend | NestJS, monolito modular con arquitectura hexagonal | [`proyecto/apps/backend`](proyecto/apps/backend) |
+| Contratos compartidos | Esquemas Zod | [`proyecto/packages/contracts`](proyecto/packages/contracts) |
+| Base de datos, autenticación y archivos | Supabase (PostgreSQL, Auth, Storage) | [`proyecto/apps/backend/supabase`](proyecto/apps/backend/supabase) |
 
-La gestión empresarial avanzada queda fuera de la primera versión. Consulta [visión y alcance](docs/vision-y-alcance.md) para más detalles.
+## Funcionalidades implementadas
 
-## Estado actual: prototipo
+**App móvil, modo personal** (sin cuenta ni conexión; los datos quedan en el teléfono):
 
-Actualmente solo existe un prototipo frontend móvil con datos en memoria. Las funcionalidades anteriores son objetivos del proyecto, no capacidades ya implementadas. En el prototipo se puede:
+- Crear, editar, archivar y restaurar objetos con nombre, descripción, foto, color e icono.
+- Registrar notas, incidencias y mantenimientos con fecha, foto y documento (hasta 5 MiB), en una línea de tiempo agrupada por mes y filtrable por tipo.
+- Marcar incidencias como resueltas y reabrirlas; buscar objetos y filtrar los que tienen incidencias abiertas.
+- Generar el QR de cada objeto como etiqueta imprimible y leerlo con la app, desde una foto o con la cámara del sistema.
+- Escribir y leer etiquetas NFC que abren el objeto, también con la app cerrada.
+- Copias de seguridad que exportan e importan los datos y adjuntos en un solo archivo.
+- Tema claro y oscuro con contraste WCAG AA.
 
-- Crear, editar y eliminar objetos.
-- Registrar acontecimientos en la historia de cada objeto.
-- Añadir imágenes desde la cámara o la galería.
-- Generar un código QR y escanearlo para abrir la memoria correspondiente.
-- Recorrer el flujo con objetos y eventos de demostración.
+**Modo empresa** (web y móvil, con cuenta):
 
-## Tecnologías del prototipo
+- Crear una empresa y gestionar sus miembros con los roles administrador y miembro, y un nombre visible para cada usuario.
+- Inventario con búsqueda, filtros, ordenación, exportación a CSV, archivado, restauración y eliminación de objetos archivados.
+- Ficha del objeto con estado, foto, QR descargable e historia con autor; eventos con fotos y documentos, editables y marcados como «Editado».
+- Resolver y reabrir incidencias registrando quién y cuándo.
+- Hoja imprimible de etiquetas QR desde la web.
+- En el móvil: inventario de la empresa, registro de eventos con foto, cambio de estado y escritura de etiquetas NFC (administrador).
 
-- Expo y React Native para la aplicación móvil.
-- React y TypeScript para la interfaz y los modelos de datos.
-- Expo Router para la navegación basada en archivos.
-- React Context y estado en memoria para gestionar los datos del prototipo.
-- Expo Camera, Expo Image Picker y react-native-qrcode-svg para cámara, imágenes y códigos QR.
-- pnpm y ESLint para la gestión de dependencias y el análisis de código.
+**Vista aumentada** (Android): al apuntar la cámara a varias etiquetas QR, muestra sobre cada una una tarjeta con el nombre y el estado del objeto, y permite registrar un evento o resolver una incidencia sin salir de la cámara.
 
-La arquitectura prevista incorpora un monorepositorio con app móvil Expo, web Next.js con shadcn/ui y backend NestJS como monolito modular hexagonal, además de SQLite local y Supabase para PostgreSQL, autenticación y archivos. Estos componentes aún no están integrados; ver [arquitectura](docs/arquitectura.md).
+**Pruebas:** 19 casos de prueba funcionales en un teléfono Android y en la web, y 184 pruebas automatizadas (backend y móvil).
 
-## Requisitos
+## Previsto (no implementado)
 
-- Node.js y pnpm instalados.
-- Expo Go en un dispositivo Android o un emulador Android para seguir el flujo de prueba documentado.
+- Sincronizar el modo personal con la nube y consultar objetos públicos desde un navegador.
+- Despliegue en servidores de internet y un APK que use el modo empresa sin la computadora de desarrollo.
+- Invitaciones a personas sin cuenta, selector de varias empresas y recuperación de contraseña.
+- Versión para iOS.
 
-## Instalación y ejecución
+## Puesta en marcha
+
+El [manual de despliegue local](docs/manual-despliegue.md) explica paso a paso cómo instalar y ejecutar el sistema completo: Supabase, backend, web y app móvil.
+
+Resumen (desde `proyecto/`, con Node.js 22.6 o superior, pnpm y Docker):
 
 ```bash
+cd proyecto
 pnpm install
-pnpm start
+pnpm --filter @memoratag/contracts build
+cd apps/backend && npx supabase@2 start -x realtime,imgproxy,edge-runtime,logflare,vector,supavisor && npx supabase@2 db reset
 ```
 
-Abre el proyecto con Expo Go o inicia un emulador Android desde la terminal de Expo. También están disponibles los comandos `pnpm android`, `pnpm ios` y `pnpm web`; el flujo de prueba documentado se centra en Android.
+Después se configuran los archivos `.env` y se inician el backend (puerto 3100) y la web (puerto 3000), como indica el manual.
 
-Para ejecutar el análisis estático:
-
-```bash
-pnpm lint
-```
-
-## Flujo de prueba
-
-1. En la pantalla de acceso, pulsa **Continuar**. No se requieren credenciales reales.
-2. Abre **Bicicleta** para recorrer su historia.
-3. Registra un evento y comprueba que aparece en la historia.
-4. Crea un objeto para ver su QR.
-5. En **Escanear QR**, concede acceso a la cámara y escanea un QR creado por la aplicación. También puedes usar el código de demostración.
-
-## Estructura
-
-El prototipo existente permanece intacto en la raíz. El desarrollo nuevo se realizará en carpetas separadas, sin trasladar ni sobrescribir el prototipo:
+## Estructura del repositorio
 
 ```text
-app/                 Pantallas y rutas de Expo Router
-components/          Componentes visuales compartidos
-features/memories/   Modelos y estado de objetos y eventos
-proyecto/            Workspace separado para las nuevas apps y el backend
+proyecto/            Workspace pnpm con las aplicaciones y el backend
+  apps/mobile/       App móvil Expo
+  apps/web/          Plataforma web Next.js
+  apps/backend/      Backend NestJS y configuración de Supabase
+  packages/          Paquetes compartidos
 docs/                Documentación del proyecto
+app/, components/,   Prototipo inicial (solo frontend, datos en memoria);
+features/            se conserva sin cambios y no forma parte del sistema actual
 ```
 
-El workspace en `proyecto/` contiene carpetas reservadas para móvil, web y backend; las aplicaciones nuevas aún no están inicializadas. Mantiene su configuración separada del `package.json` y la ejecución del prototipo.
-
-## Estado y limitaciones
-
-- Los datos se almacenan únicamente en memoria y se pierden al reiniciar la aplicación.
-- La pantalla de acceso es una maqueta: no autentica usuarios.
-- Los QR se buscan entre los objetos disponibles en el estado local; no se sincronizan entre dispositivos o sesiones.
-- El botón de impresión muestra una confirmación simulada y no imprime el código.
-- Todavía no hay backend, base local persistente ni servicios de Supabase conectados. El NFC, los archivos adjuntos, la sincronización y la plataforma web prevista aún no están implementados.
+El prototipo inicial de la raíz se ejecuta con `pnpm install && pnpm start` desde la raíz, de forma independiente del workspace `proyecto/`.
 
 ## Documentación
 
+- [Manual de despliegue local](docs/manual-despliegue.md)
+- [Guía de compilación y pruebas de la app móvil](docs/guia-compilacion-y-pruebas.md)
 - [Visión y alcance](docs/vision-y-alcance.md)
 - [Arquitectura y tecnologías](docs/arquitectura.md)
 - [Datos y sincronización](docs/datos-y-sincronizacion.md)
 - [Privacidad y acceso](docs/privacidad.md)
 - [Evaluación](docs/evaluacion.md)
 - [Plan de trabajo](docs/plan-de-trabajo.md)
+- [Mejoras de interacción humano-computadora](docs/mejoras-ihm.md)
+- [Plan de la vista aumentada](docs/plan-vista-aumentada.md)
+- READMEs de cada aplicación: [móvil](proyecto/apps/mobile/README.md), [web](proyecto/apps/web/README.md) y [backend](proyecto/apps/backend/README.md)
+
+## Autores
+
+Orlando Malcom Quispe Ramos y Evelyn Ticona Ayqui. Docente: Antonio Arroyo Paz. Facultad de Ingeniería, Universidad Tecnológica del Perú.

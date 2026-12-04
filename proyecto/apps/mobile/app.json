@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "MemoraTag",
+    "slug": "memoratag-mobile",
+    "scheme": "mtg",
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permite acceder a la cámara para escanear códigos QR y fotografiar objetos.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permite elegir fotos para tus objetos.",
+          "cameraPermission": "Permite usar la cámara para fotografiar tus objetos.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-sharing",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Permite leer y escribir etiquetas NFC de tus objetos."
+        }
+      ],
+      "./plugins/with-nfc-intent",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#F7F3EC",
+          "dark": {
+            "image": "./assets/logo-dark.png",
+            "backgroundColor": "#1B1916"
+          }
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.memoratag.mobile",
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#2F4BB8"
+      }
+    },
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic"
+  }
+}

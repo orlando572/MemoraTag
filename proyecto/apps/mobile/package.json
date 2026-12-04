@@ -1,0 +1,69 @@
+{
+  "name": "@memoratag/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start --go",
+    "start:dev": "expo start --dev-client",
+    "test:nfc": "node --experimental-strip-types --test tests/nfc.test.mjs",
+    "test:backup": "node --experimental-strip-types --test tests/backup-format.test.mjs",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "test:ui": "node --experimental-strip-types --test tests/format.test.mjs tests/nfc.test.mjs tests/backup-format.test.mjs tests/home-filter.test.mjs tests/event-appearance.test.mjs tests/history-filter.test.mjs tests/company.test.mjs tests/company-files.test.mjs tests/company-filters.test.mjs tests/company-nfc.test.mjs tests/company-incidents.test.mjs tests/augmented.test.mjs tests/augmented-live.test.mjs tests/augmented-homography.test.mjs tests/augmented-separate.test.mjs tests/augmented-scene.test.mjs tests/augmented-stabilize.test.mjs tests/augmented-status.test.mjs tests/augmented-requests.test.mjs",
+    "check:contrast": "node --experimental-strip-types scripts/check-contrast.mjs",
+    "icons": "python3 scripts/generate-icons.py"
+  },
+  "dependencies": {
+    "@expo-google-fonts/dm-sans": "^0.4.2",
+    "@expo-google-fonts/fraunces": "^0.4.1",
+    "@expo/vector-icons": "^15.1.1",
+    "@memoratag/contracts": "workspace:*",
+    "@react-native-community/datetimepicker": "9.1.0",
+    "@shopify/react-native-skia": "2.6.2",
+    "@supabase/supabase-js": "^2.119.2",
+    "expo": "^57.0.26",
+    "expo-camera": "~57.0.6",
+    "expo-constants": "~57.0.22",
+    "expo-crypto": "~57.0.4",
+    "expo-dev-client": "~57.0.20",
+    "expo-document-picker": "~57.0.3",
+    "expo-file-system": "~57.0.7",
+    "expo-font": "~57.0.4",
+    "expo-haptics": "~57.0.3",
+    "expo-image-manipulator": "~57.0.23",
+    "expo-image-picker": "~57.0.20",
+    "expo-intent-launcher": "~57.0.1",
+    "expo-linking": "~57.0.13",
+    "expo-router": "~57.0.24",
+    "expo-secure-store": "~57.0.4",
+    "expo-sharing": "~57.0.24",
+    "expo-splash-screen": "~57.0.10",
+    "expo-sqlite": "~57.0.0",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-nfc-manager": "^4.2.0",
+    "react-native-qrcode-svg": "^6.3.45",
+    "react-native-reanimated": "4.5.1",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.2",
+    "react-native-svg": "15.15.4",
+    "react-native-url-polyfill": "^4.0.0",
+    "react-native-worklets": "0.10.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.18",
+    "typescript": "~6.0.3"
+  },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-camera"
+        ]
+      }
+    }
+  }
+}
