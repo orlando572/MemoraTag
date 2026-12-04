@@ -1,16 +1,18 @@
 'use client';
 
-import type { EventType } from '@memoratag/contracts';
+import { personLabel, type EventType } from '@memoratag/contracts';
 import { useState } from 'react';
 import type { WebEvent } from '@/lib/api';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { EventActions } from './event-actions';
 import { EventAttachments } from './event-attachments';
-import { eventTypes } from './event-types';
+import { IssueResolution } from './issue-resolution';
+import { eventLook } from './event-types';
 import { toneClasses } from './tone';
 
-export function EventIcon({ type }: { type: EventType }) {
-  const { icon: Icon, tone } = eventTypes[type];
+export function EventIcon({ type, resolved = false }: { type: EventType; resolved?: boolean }) {
+  const { icon: Icon, tone } = eventLook({ type, resolved_at: resolved ? 'yes' : null });
   return (
     <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', toneClasses[tone])}>
       <Icon className="size-5" aria-hidden />
@@ -28,9 +30,9 @@ const filterLabels: Record<EventType, string> = {
 };
 const order = Object.keys(filterLabels) as EventType[];
 
-type Props = { events: WebEvent[]; isAdmin?: boolean; currentUserId?: string };
+type Props = { events: WebEvent[]; isAdmin?: boolean; currentUserId?: string; archived?: boolean };
 
-export function EventTimeline({ events, isAdmin = false, currentUserId }: Props) {
+export function EventTimeline({ events, isAdmin = false, currentUserId, archived = false }: Props) {
   const [selected, setSelected] = useState<EventType | 'all'>('all');
 
   if (events.length === 0) {
@@ -72,14 +74,18 @@ export function EventTimeline({ events, isAdmin = false, currentUserId }: Props)
       ) : null}
       <ol className="space-y-6">
         {visible.map((event) => {
-          const author = event.created_by === currentUserId ? 'Tú' : event.created_by_email;
+          const author = event.created_by === currentUserId ? 'Tú' : personLabel({ display_name: event.created_by_name, email: event.created_by_email });
           return (
             <li key={event.id} className="flex min-w-0 gap-4">
-              <EventIcon type={event.type} />
+              <EventIcon type={event.type} resolved={!!event.resolved_at} />
               <div className="min-w-0 flex-1">
+                {/* Edit and delete sit at the top right of the event, next to its date and title. */}
+                <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-muted-foreground">
-                  {eventTypes[event.type].label} · <span className="whitespace-nowrap">{formatDateTime(event.created_at)}</span>
+                  {eventLook(event).label} · <span className="whitespace-nowrap">{formatDateTime(event.created_at)}</span>
                   {author ? <span className="break-all">{` · ${author}`}</span> : null}
+                  {event.edited_at ? <span title={`Editado el ${formatDateTime(event.edited_at)}`}>{' · Editado'}</span> : null}
                   {event.event_date ? (
                     <>
                       {' · Fecha del suceso: '}
@@ -88,7 +94,12 @@ export function EventTimeline({ events, isAdmin = false, currentUserId }: Props)
                   ) : null}
                 </p>
                 <p className="break-words font-semibold">{event.title}</p>
+                </div>
+                {/* Members edit their own events; admins edit and delete any. Archived objects are read-only. */}
+                <EventActions event={event} canEdit={!archived && (isAdmin || event.created_by === currentUserId)} canDelete={!archived && isAdmin} />
+                </div>
                 {event.description ? <p className="mt-1 whitespace-pre-line break-words text-muted-foreground">{event.description}</p> : null}
+                {event.type === 'issue' ? <IssueResolution event={event} disabled={archived} currentUserId={currentUserId} /> : null}
                 <EventAttachments files={event.files} isAdmin={isAdmin} />
               </div>
             </li>

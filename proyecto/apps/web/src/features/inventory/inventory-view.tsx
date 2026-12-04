@@ -4,7 +4,7 @@ import type { InventoryStatus } from '@memoratag/contracts';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, Boxes, Download, FilterX, Plus, Search, SearchX } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, Boxes, Download, FilterX, Plus, Printer, Search, SearchX } from 'lucide-react';
 import { ErrorAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -19,6 +19,7 @@ import { ObjectAvatar } from './object-avatar';
 import { ObjectFormDialog } from './object-form-dialog';
 import { inventoryStatuses } from './status';
 import { StatusChip } from './status-chip';
+import { useTagPrinter } from './tag-sheet';
 
 type SortKey = 'name' | 'internal_code' | 'category' | 'location' | 'assignee' | 'status';
 type Props = { orgId: string; isAdmin: boolean; objects: WebObject[]; allObjects: WebObject[]; openNew: boolean; archived: boolean };
@@ -51,6 +52,7 @@ export function InventoryView({ orgId, isAdmin, objects, allObjects, openNew, ar
   const [creating, setCreating] = useState(openNew);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const tags = useTagPrinter();
 
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(params.toString());
@@ -157,6 +159,7 @@ export function InventoryView({ orgId, isAdmin, objects, allObjects, openNew, ar
     );
   }
 
+  const printable = rows.flatMap((o) => (o.short_code ? [{ id: o.id, name: o.name, shortCode: o.short_code }] : []));
   const locations = unique(allObjects.map((o) => o.location));
   const categories = unique(allObjects.map((o) => o.category));
 
@@ -171,6 +174,11 @@ export function InventoryView({ orgId, isAdmin, objects, allObjects, openNew, ar
               <Button variant="secondary" onClick={exportCsv} disabled={exporting}>
                 <Download aria-hidden />
                 {exporting ? 'Exportando…' : 'Exportar CSV'}
+              </Button>
+              {/* Labels of the objects listed right now (filters and search included). */}
+              <Button variant="secondary" onClick={() => tags.print(printable)} disabled={!printable.length || tags.printing}>
+                <Printer aria-hidden />
+                {tags.printing ? 'Preparando…' : 'Imprimir etiquetas'}
               </Button>
               {newButton}
             </div>
@@ -344,6 +352,7 @@ export function InventoryView({ orgId, isAdmin, objects, allObjects, openNew, ar
         </>
       )}
       {dialog}
+      {tags.sheet}
     </>
   );
 }

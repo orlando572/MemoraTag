@@ -17,7 +17,7 @@ async function setup(failRemove = false) {
   const storage = new MemoryFileStorage();
   if (failRemove) storage.remove = async () => { throw new Error('boom'); };
   const logs: string[] = [];
-  const service = new FilesService(new MemoryEventFileRepository(), storage, objects, { getRole: async (_o, u) => roles[u] ?? null }, (m) => logs.push(m));
+  const service = new FilesService(new MemoryEventFileRepository(), storage, objects, { getRole: async (_o, u) => roles[u] ?? null, listForUser: async () => [] }, (m) => logs.push(m));
   await objects.create({ id: 'obj', organization_id: 'org', name: 'x', description: '', color: '', status: 'in_use', created_at: 't' });
   await objects.addEvent({ id: 'ev', object_id: 'obj', type: 'note', title: 't', description: '', created_at: 't', created_by: 'u-admin', files: [] });
   return { service, storage, objects, logs };

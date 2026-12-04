@@ -4,7 +4,7 @@ import type { DocumentPickerAsset } from 'expo-document-picker';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Image, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { cancelEventDeletion, commitEventDeletion, dataChanged, hideEventForDeletion } from '../data/bus';
 import { removeDocument, saveDocument } from '../event-document';
 import { photoUri, removePhoto, savePhoto } from '../object-photos';
@@ -18,16 +18,17 @@ import { useStyles, useTheme } from '../ui/theme';
 import { fonts, radius, space, type, type Palette } from '../ui/tokens';
 import { pickDocument, pickPhoto, saveErrors } from './attachments';
 import { useUnsavedGuard } from './useUnsavedGuard';
+import { KeyboardScrollView } from '../ui/keyboard-scroll';
 
 function parseDay(day: string) { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d); }
 
 /** Register (no `event`) or edit an event of the object `objectId`. */
-export function EventForm({ objectId, objectName, event }: { objectId: string; objectName: string; event?: MemoryEvent }) {
+export function EventForm({ objectId, objectName, event, initialType = 'note' }: { objectId: string; objectName: string; event?: MemoryEvent; initialType?: EventType }) {
   const Alert = useFeedback();
   const { c } = useTheme();
   const s = useStyles(makeStyles);
   const titleInput = useRef<TextInput>(null);
-  const [kind, setKind] = useState<EventType>(event?.type ?? 'note');
+  const [kind, setKind] = useState<EventType>(event?.type ?? initialType);
   const [title, setTitle] = useState(event?.title ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
   const [date, setDate] = useState(event ? parseDay(event.event_date) : new Date());
@@ -38,7 +39,7 @@ export function EventForm({ objectId, objectName, event }: { objectId: string; o
   const [documentRemoved, setDocumentRemoved] = useState(false);
   const [titleError, setTitleError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const dirty = !saving && (kind !== (event?.type ?? 'note') || title !== (event?.title ?? '') || description !== (event?.description ?? '') || localDate(date) !== (event?.event_date ?? localDate(new Date())) || !!photo || photoRemoved || !!document || documentRemoved);
+  const dirty = !saving && (kind !== (event?.type ?? initialType) || title !== (event?.title ?? '') || description !== (event?.description ?? '') || localDate(date) !== (event?.event_date ?? localDate(new Date())) || !!photo || photoRemoved || !!document || documentRemoved);
   const guard = useUnsavedGuard(dirty);
 
   const currentPhoto = photo?.uri ?? (!photoRemoved ? photoUri(event?.photo ?? null) : null);
@@ -96,8 +97,8 @@ export function EventForm({ objectId, objectName, event }: { objectId: string; o
   return <Screen>
     <NavBar title={event ? 'Editar evento' : 'Registrar evento'} disabled={saving} right={event ? <IconButton icon="trash-outline" label="Eliminar evento" onPress={remove} disabled={saving} /> : undefined} />
     {/* Android is edge-to-edge: without padding the keyboard covers the save button. */}
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardScrollView contentContainerStyle={s.content}>
         <Text style={s.context}><Ionicons name="pricetag-outline" size={14} color={c.muted} /> {objectName}</Text>
         <Text style={s.label}>¿Qué tipo de evento es?</Text>
         <View style={s.types} accessibilityRole="radiogroup">
@@ -139,7 +140,7 @@ export function EventForm({ objectId, objectName, event }: { objectId: string; o
           <IconButton icon="close" label="Quitar documento" onPress={() => { setDocument(null); setDocumentRemoved(true); }} />
         </View> : <Button label="Adjuntar documento (PDF, XLS)" icon="attach-outline" variant="secondary" onPress={async () => { const asset = await pickDocument(Alert); if (asset) { setDocument(asset); setDocumentRemoved(false); } }} />}
         <Text style={[s.typeHint, { marginBottom: 0 }]}>Hasta 5 MB por archivo.</Text>
-      </ScrollView>
+      </KeyboardScrollView>
       <Footer><Button label={saving ? 'Guardando…' : event ? 'Guardar cambios' : 'Guardar evento'} icon="checkmark" loading={saving} onPress={() => void save()} style={{ flex: 1 }} /></Footer>
     </KeyboardAvoidingView>
   </Screen>;

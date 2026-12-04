@@ -207,27 +207,58 @@
   }
 }
 
-/* Label printing: only .print-label is visible while data-print="label" is set on <html> */
-.print-label {
+/*
+ * Label printing: while data-print="tags" is set on <html>, only .print-sheet (a portal on <body>) prints.
+ * Each label is 6.4 × 6.5 cm: a 5 cm QR, 7 mm of white margin around it (about 3 modules) and the name
+ * below. Fixed cm sizes keep the QR at exactly 5 cm; the grid wraps to the paper the printer uses (3 × 4
+ * on A4 and Letter) and a label is never split between pages. The dashed border is the cutting guide.
+ */
+.print-sheet {
   display: none;
 }
 @media print {
-  html[data-print='label'] body * {
-    visibility: hidden;
+  @page {
+    margin: 8mm;
   }
-  html[data-print='label'] .print-label {
+  html[data-print='tags'] body > :not(.print-sheet) {
+    display: none !important;
+  }
+  html[data-print='tags'] body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+  }
+  html[data-print='tags'] .print-sheet {
     display: flex;
-    position: fixed;
-    inset: 0;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 12px;
+    flex-wrap: wrap;
+    align-content: flex-start;
     background: #fff;
     color: #000;
   }
-  html[data-print='label'] .print-label,
-  html[data-print='label'] .print-label * {
-    visibility: visible;
+  .print-tag {
+    box-sizing: border-box;
+    width: 6.4cm;
+    height: 6.5cm;
+    padding: 0.7cm 0.7cm 0 0.7cm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 1px dashed #bbb;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-tag img {
+    width: 5cm;
+    height: 5cm;
+    image-rendering: pixelated;
+  }
+  .print-tag span {
+    margin-top: 0.15cm;
+    max-width: 5cm;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 600 9pt/1.2 system-ui, sans-serif;
+    color: #000;
   }
 }

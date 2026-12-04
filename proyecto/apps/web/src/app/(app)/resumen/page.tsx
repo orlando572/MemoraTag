@@ -6,7 +6,7 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { EventIcon } from '@/features/events/event-timeline';
-import { eventTypes } from '@/features/events/event-types';
+import { eventLook } from '@/features/events/event-types';
 import { toneClasses, type Tone } from '@/features/events/tone';
 import { inventoryStatuses } from '@/features/inventory/status';
 import { getAppContext } from '@/features/organization/session';
@@ -83,11 +83,11 @@ export default async function ResumenPage() {
           <ul className="mt-4 divide-y divide-border">
             {summary.recent_events.map((event) => (
               <li key={event.id} className="flex gap-4 py-4">
-                <EventIcon type={event.type} />
+                <EventIcon type={event.type} resolved={!!event.resolved_at} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{event.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    {eventTypes[event.type].label} ·{' '}
+                    {eventLook(event).label} ·{' '}
                     <Link href={`/inventario/${event.object_id}`} className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline">
                       {names.get(event.object_id) ?? 'Objeto archivado'}
                     </Link>{' '}

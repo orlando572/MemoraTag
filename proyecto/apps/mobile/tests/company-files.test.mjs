@@ -57,3 +57,13 @@ test('las fotos grandes se reducen a 1600 px por el lado largo y las pequeñas n
   assert.equal(uploadResize(1600, 1600), null);
   assert.equal(uploadResize(undefined, 900), null);
 });
+
+test('editar eventos: el autor o un administrador; eliminar: solo administradores', async () => {
+  const { canEditEvent, canDeleteEvent } = await import('../src/company/files.ts');
+  assert.equal(canEditEvent('member', 'u1', 'u1'), true);
+  assert.equal(canEditEvent('member', 'u1', 'u2'), false);
+  assert.equal(canEditEvent('member', 'u1', null), false);
+  assert.equal(canEditEvent('admin', 'u1', 'u2'), true);
+  assert.equal(canDeleteEvent('admin'), true);
+  assert.equal(canDeleteEvent('member'), false);
+});

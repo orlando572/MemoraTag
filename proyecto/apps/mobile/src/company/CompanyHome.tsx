@@ -2,10 +2,10 @@ import type { InventoryObject, OrganizationSummary } from '@memoratag/contracts'
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { objectIcon } from '../objects/icons';
-import { Badge, Button, Card, Chip, EmptyState, Footer, IconButton, Loading, Screen } from '../ui/components';
+import { Badge, Button, Card, Chip, EmptyState, HomeActions, IconButton, Loading, Screen } from '../ui/components';
 import { haptic } from '../ui/feedback/haptics';
 import { useStyles, useTheme } from '../ui/theme';
 import { radius, space, type, type Palette } from '../ui/tokens';
@@ -23,8 +23,10 @@ const statusOrder: StatusFilter[] = ['in_use', 'in_repair', 'retired'];
 
 /** Home of the company mode: status counters, search, filters and the inventory list. */
 export function CompanyHome() {
-  const { org } = useCompany();
-  const { c } = useTheme();
+  const { org, displayName } = useCompany();
+  // Accounts without a display name are reminded once per app session; the name is set in Ajustes.
+  const [nameHidden, setNameHidden] = useState(false);
+  const { c, dark } = useTheme();
   const s = useStyles(makeStyles);
   const [filters, setFilters] = useState<CompanyFilters>(emptyFilters);
   const [items, setItems] = useState<InventoryObject[] | null>(null);
@@ -64,6 +66,8 @@ export function CompanyHome() {
 
   const header = <View>
     <View style={s.header}>
+      {/* Same brand mark as the personal home. */}
+      <Image source={dark ? require('../../assets/logo-dark.png') : require('../../assets/logo.png')} style={s.logo} accessibilityIgnoresInvertColors accessible={false} />
       <View style={{ flex: 1 }}>
         <View style={s.mode} accessible accessibilityLabel="Modo empresa activado"><Ionicons name="business-outline" size={14} color={c.muted} /><Text style={s.modeText}>Modo empresa</Text></View>
         <Text accessibilityRole="header" style={s.title} numberOfLines={2}>{org?.name}</Text>
@@ -72,10 +76,21 @@ export function CompanyHome() {
       <IconButton icon="settings-outline" label="Ajustes y ayuda" onPress={() => router.push('/settings')} />
     </View>
 
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.counters} accessibilityLabel="Filtrar por estado">
+    {displayName === null && !nameHidden && <View style={s.nameTip}>
+      <Ionicons name="person-circle-outline" size={28} color={c.onPrimarySoft} />
+      <View style={{ flex: 1 }}>
+        <Text style={s.nameTipTitle}>Añade tu nombre</Text>
+        <Text style={s.nameTipText}>Tu equipo ve tu correo en lo que registras.</Text>
+      </View>
+      <Button label="Añadir" variant="secondary" onPress={() => router.push('/settings')} style={{ minHeight: 44, paddingHorizontal: space.md }} />
+      <IconButton icon="close" size="sm" tone="soft" label="Ocultar el aviso" onPress={() => setNameHidden(true)} />
+    </View>}
+
+    {/* Status counters wrap to a second line instead of hiding behind a horizontal scroll. */}
+    <View style={s.counters} accessibilityLabel="Filtrar por estado">
       <Chip label="Todos" count={counts.all} selected={!filters.status} onPress={() => { haptic.tap(); setFilters({ ...filters, status: null }); }} />
       {statusOrder.map((key) => <Chip key={key} label={inventoryStatuses[key].label} icon={inventoryStatuses[key].icon} count={counts[key]} selected={filters.status === key} onPress={() => { haptic.tap(); setFilters({ ...filters, status: filters.status === key ? null : key }); }} />)}
-    </ScrollView>
+    </View>
 
     <View style={s.searchRow}>
       <View style={s.search}>
@@ -107,10 +122,7 @@ export function CompanyHome() {
         ListFooterComponent={error ? <View style={{ marginTop: space.lg }}><CompanyProblem kind={error} onRetry={retry} /></View> : null}
         renderItem={({ item }) => <Row item={item} />}
       />}
-    <Footer>
-      <Button label="Escanear" icon="scan-outline" variant="secondary" accessibilityLabel="Escanear código QR o etiqueta NFC" onPress={() => router.push('/scan')} style={{ flex: 1 }} />
-      {canCreate && <Button label="Nuevo objeto" icon="add" accessibilityLabel="Crear un objeto de la empresa" onPress={newObject} style={{ flex: 1 }} />}
-    </Footer>
+    <HomeActions onAugmented={Platform.OS === 'android' ? () => router.push('/vista-aumentada') : undefined} onScan={() => router.push('/scan')} onNew={canCreate ? newObject : undefined} newLabel="Nuevo objeto de la empresa" />
     <FilterSheet visible={sheet} filters={filters} options={options} onClose={() => setSheet(false)} onApply={(location, category) => { setFilters({ ...filters, location, category }); setSheet(false); }} />
   </Screen>;
 }
@@ -156,13 +168,17 @@ function Row({ item }: { item: InventoryObject }) {
   const place = [item.location, item.category].filter(Boolean);
   const label = [item.name, item.internal_code ? `Código ${item.internal_code}` : null, item.location ? `Ubicación ${item.location}` : null, item.category ? `Categoría ${item.category}` : null, item.assignee ? `Responsable ${item.assignee}` : null, status.label, nfcLabel(item.nfc_written_at)].filter(Boolean).join('. ');
   return <Card onPress={() => router.push(`/empresa/objeto/${item.id}`)} accessibilityLabel={label} accessibilityHint="Abre la ficha del objeto" style={{ padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-    <CompanyAvatar object={item} size={60} />
+    <CompanyAvatar object={item} size={68} />
     <View style={{ flex: 1, gap: 3 }}>
       <Text style={{ ...type.card, color: c.ink }} numberOfLines={2}>{item.name}</Text>
       {!!item.internal_code && <Meta icon="barcode-outline" text={item.internal_code} />}
       {place.length > 0 && <Meta icon="location-outline" text={place.join(' · ')} />}
       {!!item.assignee && <Meta icon="person-outline" text={item.assignee} />}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 3 }}><Badge tone={status.tone} icon={status.icon} label={status.label} /><NfcBadge writtenAt={item.nfc_written_at} size="sm" announce={false} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 3 }}>
+        <Badge tone={status.tone} icon={status.icon} label={status.label} />
+        {/* Like the personal list, the NFC tag only shows when there is one, to keep the list calm. */}
+        {!!item.nfc_written_at && <NfcBadge writtenAt={item.nfc_written_at} size="sm" announce={false} />}
+      </View>
     </View>
     <Ionicons name="chevron-forward" size={20} color={c.muted} />
   </Card>;
@@ -204,11 +220,15 @@ function FilterSheet({ visible, filters, options, onClose, onApply }: { visible:
 
 const makeStyles = (c: Palette) => ({
   list: { paddingHorizontal: space.xl, paddingBottom: space.xxxl, flexGrow: 1 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingTop: space.lg, paddingBottom: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg, paddingBottom: space.lg },
+  logo: { width: 46, height: 46 },
+  nameTip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: c.primarySoft, marginBottom: space.lg },
+  nameTipTitle: { ...type.label, color: c.onPrimarySoft },
+  nameTipText: { ...type.secondary, color: c.onPrimarySoft },
   mode: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
   modeText: { ...type.mini, color: c.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   title: { ...type.title, color: c.ink },
-  counters: { gap: space.sm, paddingBottom: space.lg },
+  counters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: space.lg },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.lg },
   search: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: c.surface, borderRadius: radius.md, borderWidth: 1, borderColor: c.inputBorder, paddingHorizontal: space.md },
   searchInput: { flex: 1, ...type.body, color: c.ink, paddingVertical: space.sm },

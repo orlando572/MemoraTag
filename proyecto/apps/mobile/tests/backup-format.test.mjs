@@ -72,7 +72,7 @@ test('detecta cambios de archivo, nombre y estado archivado', async () => {
 function database() {
   const db = new DatabaseSync(':memory:');
   db.exec(`PRAGMA foreign_keys = ON;
-    CREATE TABLE objects (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, created_at TEXT NOT NULL, archived_at TEXT, cover_image TEXT, color TEXT NOT NULL, nfc_written_at TEXT, icon TEXT);
+    CREATE TABLE objects (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, created_at TEXT NOT NULL, archived_at TEXT, cover_image TEXT, color TEXT NOT NULL, nfc_written_at TEXT, icon TEXT, short_code TEXT UNIQUE);
     CREATE TABLE events (id TEXT PRIMARY KEY, object_id TEXT NOT NULL REFERENCES objects(id), title TEXT NOT NULL, description TEXT NOT NULL, created_at TEXT NOT NULL, type TEXT NOT NULL, event_date TEXT, photo TEXT, document_file TEXT, document_name TEXT, resolved_at TEXT);
     CREATE TABLE local_profile (id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL);`);
   return db;
@@ -113,7 +113,7 @@ test('fallo de integridad revierte objetos, eventos y perfil', async () => {
 });
 
 test('el vínculo NFC es opcional, se valida y no se pierde al restaurar un respaldo anterior', async () => {
-  const linked = await sample(); linked.objects[0].nfc_written_at = '2026-02-01T10:00:00.000Z';
+  const linked = await sample(); linked.objects[0].nfc_written_at = '2026-02-01T10:00:00.000Z'; linked.objects[0].short_code = 'k3J9xQ2a';
   assert.deepEqual(await validateBackup(linked, digest), linked);
   const invalid = await sample(); invalid.objects[0].nfc_written_at = 'ayer';
   await assert.rejects(validateBackup(invalid, digest), /INVALID_BACKUP/);
@@ -144,5 +144,42 @@ test('icono y estado de incidencias son opcionales, se validan y se conservan', 
     assert.equal(db.prepare('SELECT resolved_at FROM events').get().resolved_at, '2026-03-01T09:00:00.000Z');
     const plan = planBackupMerge({ ...older, events: [{ ...older.events[0], resolved_at: null }] }, data);
     assert.ok(plan.eventConflicts[0].fields.includes('resolved_at'));
+  } finally { db.close(); }
+});
+
+test('el código corto es opcional, se valida y se conserva al restaurar', async () => {
+  const data = await sample(); data.objects[0].short_code = 'k3J9xQ2a';
+  assert.deepEqual(await validateBackup(data, digest), data);
+  const bad = await sample(); bad.objects[0].short_code = 'mtg://k3';
+  await assert.rejects(validateBackup(bad, digest), /INVALID_BACKUP/);
+  const db = database();
+  try {
+    await transact(db, data.objects, data.events, null);
+    assert.equal(db.prepare('SELECT short_code FROM objects').get().short_code, 'k3J9xQ2a');
+    // An object already on the phone keeps its code even if the backup brings another one.
+    await transact(db, [{ ...data.objects[0], short_code: 'Zzzzzzzz' }], data.events, null);
+    assert.equal(db.prepare('SELECT short_code FROM objects').get().short_code, 'k3J9xQ2a');
+  } finally { db.close(); }
+});
+
+test('un código ya usado por otro objeto queda vacío para generar otro, y sin marca NFC', async () => {
+  const data = await sample();
+  const db = database();
+  try {
+    db.prepare("INSERT INTO objects (id, name, description, created_at, color, short_code) VALUES ('123e4567-e89b-42d3-a456-426614174055', 'Otro', '', '2026-01-01T00:00:00.000Z', '#000000', 'k3J9xQ2a')").run();
+    data.objects[0].short_code = 'k3J9xQ2a'; data.objects[0].nfc_written_at = '2026-02-01T10:00:00.000Z';
+    await transact(db, data.objects, data.events, null);
+    const row = db.prepare('SELECT short_code, nfc_written_at FROM objects WHERE id = ?').get(objectId);
+    assert.equal(row.short_code, null);
+    assert.equal(row.nfc_written_at, null);
+  } finally { db.close(); }
+});
+
+test('las marcas NFC de respaldos sin código corto son de etiquetas antiguas y no se importan', async () => {
+  const data = await sample(); data.objects[0].nfc_written_at = '2026-02-01T10:00:00.000Z';
+  const db = database();
+  try {
+    await transact(db, data.objects, data.events, null);
+    assert.equal(db.prepare('SELECT nfc_written_at FROM objects').get().nfc_written_at, null);
   } finally { db.close(); }
 });

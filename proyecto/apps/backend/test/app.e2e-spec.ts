@@ -50,7 +50,7 @@ describe('HTTP API (memory adapters)', () => {
   it('lists organizations and members', async () => {
     expect((await http.get('/organizations').set('Authorization', as('member')).expect(200)).body).toHaveLength(1);
     const members = (await http.get(`/organizations/${orgId}/members`).set('Authorization', as('member')).expect(200)).body;
-    expect(members).toEqual(expect.arrayContaining([{ user_id: ID.member, email: 'member@x.com', role: 'member' }]));
+    expect(members).toEqual(expect.arrayContaining([{ user_id: ID.member, email: 'member@x.com', display_name: null, role: 'member' }]));
   });
 
   it('forbids members from managing members or objects', async () => {

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Image, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Image, KeyboardAvoidingView, Text, TextInput, View, Platform } from 'react-native';
 import { useProfile } from '../src/data/profile';
 import { saveLocalName } from '../src/storage';
 import { Button, Footer, Screen, TextField } from '../src/ui/components';
@@ -9,6 +9,7 @@ import { haptic } from '../src/ui/feedback/haptics';
 import { useStyles, useTheme } from '../src/ui/theme';
 import { useKeyboardVisible } from '../src/ui/useKeyboardVisible';
 import { space, type, type Palette } from '../src/ui/tokens';
+import { KeyboardScrollView } from '../src/ui/keyboard-scroll';
 
 export default function Welcome() {
   const Alert = useFeedback();
@@ -32,8 +33,8 @@ export default function Welcome() {
 
   return <Screen>
     {/* Android is edge-to-edge: without padding the keyboard would cover the name field. */}
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardScrollView contentContainerStyle={s.content}>
         <View style={s.brand}>
           <Image source={dark ? require('../assets/logo-dark.png') : require('../assets/logo.png')} style={s.logo} accessibilityIgnoresInvertColors accessible={false} />
           <Text style={s.brandName}>MemoraTag</Text>
@@ -50,7 +51,7 @@ export default function Welcome() {
         <TextField ref={input} label="¿Cómo te llamas?" value={name} maxLength={60} placeholder="Tu nombre" autoCapitalize="words" autoComplete="given-name" returnKeyType="done" editable={!saving}
           error={error ? 'Escribe tu nombre para continuar.' : undefined}
           onChangeText={(value) => { setName(value); if (value.trim()) setError(false); }} onSubmitEditing={() => void start()} />
-      </ScrollView>
+      </KeyboardScrollView>
       {/* Hidden while typing, so the keyboard never hides what is being written; the keyboard's «done» key also starts. */}
       {!keyboardOpen && <Footer><Button label={saving ? 'Guardando…' : 'Empezar'} icon="arrow-forward" loading={saving} onPress={() => void start()} style={{ flex: 1 }} /></Footer>}
     </KeyboardAvoidingView>

@@ -30,8 +30,8 @@ export class OrganizationsService {
   async listMembers(user: CurrentUser, orgId: string): Promise<Member[]> {
     await this.requireMember(user, orgId);
     const members = await this.repo.listMembers(orgId);
-    const emails = new Map((await this.users.findByIds(members.map((m) => m.user_id))).map((u) => [u.id, u.email]));
-    return members.map((m) => ({ user_id: m.user_id, role: m.role, email: emails.get(m.user_id) ?? '' }));
+    const people = new Map((await this.users.findByIds(members.map((m) => m.user_id))).map((u) => [u.id, u]));
+    return members.map((m) => ({ user_id: m.user_id, role: m.role, email: people.get(m.user_id)?.email ?? '', display_name: people.get(m.user_id)?.display_name ?? null }));
   }
 
   async addMember(user: CurrentUser, orgId: string, input: AddMemberInput): Promise<Member> {
@@ -40,7 +40,7 @@ export class OrganizationsService {
     if (!target) throw new NotFoundError('No registered user with that email');
     if (await this.repo.getRole(orgId, target.id)) throw new ConflictError('User is already a member');
     await this.repo.addMember(orgId, target.id, input.role);
-    return { user_id: target.id, email: target.email, role: input.role };
+    return { user_id: target.id, email: target.email, display_name: target.display_name ?? null, role: input.role };
   }
 
   async changeRole(user: CurrentUser, orgId: string, userId: string, role: Role) {

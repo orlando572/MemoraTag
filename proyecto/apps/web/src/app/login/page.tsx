@@ -27,12 +27,6 @@ export default function LoginPage() {
           <p className="hidden max-w-md font-heading text-4xl font-semibold tracking-[-0.03em] text-balance text-white lg:block xl:text-5xl">
             Cada objeto tiene su historia.
           </p>
-          <p className="text-xs text-white/85">
-            Foto:{' '}
-            <a href="https://unsplash.com/photos/yqu6tJkSQ_k" target="_blank" rel="noreferrer" className="rounded-sm underline underline-offset-2 hover:text-white">
-              Arno Senoner / Unsplash
-            </a>
-          </p>
         </div>
       </section>
 

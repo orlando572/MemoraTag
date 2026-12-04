@@ -5,6 +5,7 @@ import {
   EventFileSchema,
   OrganizationSchema,
   OrganizationSummarySchema,
+  ProfileSchema,
   type AddMemberInput,
   type ChangeStatusInput,
   type CreateEventInput,
@@ -12,6 +13,7 @@ import {
   type CreateOrganizationInput,
   type ObjectFilters,
   type Role,
+  type UpdateEventInput,
   type UpdateObjectInput,
 } from '@memoratag/contracts';
 import { z } from 'zod';
@@ -88,6 +90,10 @@ export function createApi(getToken: TokenGetter) {
   };
 
   return {
+    me: {
+      get: () => get('/me', ProfileSchema),
+      update: (displayName: string) => send('PATCH', '/me', ProfileSchema, { display_name: displayName }),
+    },
     organizations: {
       list: () => get('/organizations', z.array(OrganizationSchema)),
       rename: (orgId: string, name: string) => send('PATCH', `/organizations/${orgId}`, OrganizationSchema, { name }),
@@ -117,6 +123,12 @@ export function createApi(getToken: TokenGetter) {
       },
       photoUrl: (id: string) => get(`/objects/${id}/photo/url`, z.object({ url: z.string(), expires_in: z.number() })),
       removePhoto: (id: string) => send('DELETE', `/objects/${id}/photo`, WebObjectSchema),
+    },
+    events: {
+      resolve: (eventId: string) => send('POST', `/events/${eventId}/resolve`, WebEventSchema),
+      reopen: (eventId: string) => send('POST', `/events/${eventId}/reopen`, WebEventSchema),
+      update: (eventId: string, input: UpdateEventInput) => send('PATCH', `/events/${eventId}`, WebEventSchema, input),
+      remove: (eventId: string) => request('DELETE', `/events/${eventId}`, null),
     },
     files: {
       upload: (eventId: string, file: File) => {

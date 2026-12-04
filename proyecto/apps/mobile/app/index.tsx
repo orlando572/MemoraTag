@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, Text, TextInput, View, Platform } from 'react-native';
 import { CompanyHome } from '../src/company/CompanyHome';
 import { useCompany } from '../src/company/CompanyProvider';
 import { useReload } from '../src/data/bus';
 import { useProfile } from '../src/data/profile';
 import { countWithOpenIssues, effectiveFilter, filterObjects, type ObjectFilter } from '../src/objects/filter';
 import { listObjects, type MemoryObject } from '../src/storage';
-import { Badge, Button, Card, Chip, EmptyState, ErrorMessage, Footer, IconButton, Loading, ObjectCover, Screen } from '../src/ui/components';
+import { Badge, Card, Chip, EmptyState, ErrorMessage, HomeActions, IconButton, Loading, ObjectCover, Screen } from '../src/ui/components';
 import { eventAppearance } from '../src/ui/event-types';
 import { haptic } from '../src/ui/feedback/haptics';
 import { formatDate, relativeDate } from '../src/ui/format';
@@ -94,10 +94,7 @@ function PersonalHome() {
           : <EmptyState icon="pricetag-outline" title="Cada objeto tiene una historia" text="Crea tu primer objeto y guarda sus notas, incidencias y mantenimientos. Después podrás pegarle un QR o una etiqueta NFC." action={{ label: 'Crear mi primer objeto', icon: 'add', onPress: () => router.push('/object/new') }} />}
         renderItem={({ item }) => <ObjectCard item={item} />}
       />}
-    <Footer>
-      <Button label="Escanear" icon="scan-outline" variant="secondary" accessibilityLabel="Escanear código QR o etiqueta NFC" onPress={() => router.push('/scan')} style={{ flex: 1 }} />
-      <Button label="Nuevo objeto" icon="add" onPress={() => router.push('/object/new')} style={{ flex: 1 }} />
-    </Footer>
+    <HomeActions onAugmented={Platform.OS === 'android' ? () => router.push('/vista-aumentada') : undefined} onScan={() => router.push('/scan')} onNew={() => router.push('/object/new')} newLabel="Nuevo objeto" />
   </Screen>;
 }
 

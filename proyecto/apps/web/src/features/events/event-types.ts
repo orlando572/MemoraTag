@@ -12,3 +12,6 @@ export const eventTypes: Record<EventType, { label: string; icon: LucideIcon; to
   photo: { label: 'Foto', icon: ImageIcon, tone: 'neutral' },
   document: { label: 'Documento', icon: FileUp, tone: 'neutral' },
 };
+
+/** Look of an event; a resolved incident is shown like the legacy «Incidencia resuelta» events. */
+export const eventLook = (event: { type: EventType; resolved_at?: string | null }) => eventTypes[event.type === 'issue' && event.resolved_at ? 'resolved' : event.type];

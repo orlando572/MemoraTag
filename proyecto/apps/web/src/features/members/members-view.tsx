@@ -1,6 +1,6 @@
 'use client';
 
-import type { Member, Role } from '@memoratag/contracts';
+import { personLabel, type Member, type Role } from '@memoratag/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { LoaderCircle, UserMinus, UserPlus } from 'lucide-react';
@@ -93,6 +93,7 @@ function MemberRow({ orgId, member, isSelf }: { orgId: string; member: Member; i
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const label = personLabel(member);
   const [demoting, setDemoting] = useState(false);
 
   async function applyRole(role: Role) {
@@ -120,22 +121,29 @@ function MemberRow({ orgId, member, isSelf }: { orgId: string; member: Member; i
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-accent-foreground" aria-hidden>
-            {member.email.charAt(0).toUpperCase()}
+            {label.charAt(0).toUpperCase()}
           </span>
-          <span className="min-w-0 truncate font-semibold" title={member.email}>
-            {member.email}
+          <span className="min-w-0">
+            <span className="block truncate font-semibold" title={label}>
+              {label}
+            </span>
+            {member.display_name ? (
+              <span className="block truncate text-sm text-muted-foreground" title={member.email}>
+                {member.email}
+              </span>
+            ) : null}
           </span>
           {isSelf ? <Badge tone="primary">Tú</Badge> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select aria-label={`Rol de ${member.email}`} className="w-44" value={member.role} disabled={busy} onChange={(e) => onRoleChange(e.target.value as Role)}>
+          <Select aria-label={`Rol de ${label}`} className="w-44" value={member.role} disabled={busy} onChange={(e) => onRoleChange(e.target.value as Role)}>
             {roles.map((key) => (
               <option key={key} value={key}>
                 {roleInfo[key].label}
               </option>
             ))}
           </Select>
-          <Button variant="ghost" aria-label={`Quitar a ${member.email}`} onClick={() => setRemoving(true)}>
+          <Button variant="ghost" aria-label={`Quitar a ${label}`} onClick={() => setRemoving(true)}>
             <UserMinus aria-hidden />
             Quitar
           </Button>
@@ -146,7 +154,7 @@ function MemberRow({ orgId, member, isSelf }: { orgId: string; member: Member; i
         open={demoting}
         onOpenChange={setDemoting}
         title="¿Quitar permisos de administrador?"
-        description={isSelf ? 'Pasarás a ser miembro y dejarás de gestionar la empresa.' : `${member.email} pasará a ser miembro y dejará de gestionar la empresa.`}
+        description={isSelf ? 'Pasarás a ser miembro y dejarás de gestionar la empresa.' : `${label} pasará a ser miembro y dejará de gestionar la empresa.`}
         confirmLabel="Pasar a miembro"
         errorOverrides={{ 409: lastAdmin }}
         onConfirm={() => applyRole('member')}
@@ -155,7 +163,7 @@ function MemberRow({ orgId, member, isSelf }: { orgId: string; member: Member; i
         open={removing}
         onOpenChange={setRemoving}
         title={isSelf ? '¿Salir de la empresa?' : '¿Quitar a esta persona?'}
-        description={isSelf ? 'Perderás el acceso a esta empresa.' : `${member.email} perderá el acceso a esta empresa.`}
+        description={isSelf ? 'Perderás el acceso a esta empresa.' : `${label} perderá el acceso a esta empresa.`}
         confirmLabel={isSelf ? 'Salir' : 'Quitar'}
         errorOverrides={{ 409: lastAdmin }}
         onConfirm={async () => {
@@ -169,7 +177,7 @@ function MemberRow({ orgId, member, isSelf }: { orgId: string; member: Member; i
 }
 
 export function MembersView({ orgId, currentUserId, members }: { orgId: string; currentUserId: string; members: Member[] }) {
-  const sorted = [...members].sort((a, b) => a.email.localeCompare(b.email, 'es'));
+  const sorted = [...members].sort((a, b) => personLabel(a).localeCompare(personLabel(b), 'es'));
   return (
     <div className="grid min-w-0 max-w-3xl grid-cols-1 gap-6">
       <AddMemberForm orgId={orgId} />

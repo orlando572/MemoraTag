@@ -2,7 +2,7 @@
   "expo": {
     "name": "MemoraTag",
     "slug": "memoratag-mobile",
-    "scheme": "memoratag",
+    "scheme": "mtg",
     "plugins": [
       "expo-router",
       "expo-sqlite",

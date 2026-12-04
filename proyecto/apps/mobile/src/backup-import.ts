@@ -4,7 +4,7 @@ import { backupDigest, createBackupDocument } from './backup-export';
 import { BACKUP_LIMITS, validateBackup, type Backup, type BackupEvent, type BackupObject } from './backup-format';
 import { planBackupMerge, type BackupPlan } from './backup-merge';
 import { writeBackupRows } from './backup-sql';
-import { openDatabase } from './storage';
+import { assignMissingCodes, openDatabase } from './storage';
 
 export type PreparedImport = { incoming: Backup; plan: BackupPlan; currentDigest: string; requiredBytes: number };
 
@@ -96,6 +96,7 @@ export async function applyBackupImport(prepared: PreparedImport, conflictChoice
     onPhase?.('Aplicando cambios…');
     await db.withExclusiveTransactionAsync(async (tx) => {
       await writeBackupRows((sql, ...values) => tx.runAsync(sql, ...values), objectRows, eventRows, useProfile ? incoming.profile?.name ?? null : null);
+      await assignMissingCodes(tx);
       // The exclusive transaction uses another SQLite connection; do not
       // assume it inherited PRAGMA foreign_keys from the main connection.
       if ((await tx.getAllAsync('PRAGMA foreign_key_check')).length > 0) throw new Error('BACKUP_RELATION');

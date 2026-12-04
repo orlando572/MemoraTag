@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ChangeStatusSchema, CreateEventSchema, CreateObjectSchema, ObjectFiltersSchema, UpdateObjectSchema } from '@memoratag/contracts';
-import type { ChangeStatusInput, CreateEventInput, CreateObjectInput, ObjectFilters, UpdateObjectInput } from '@memoratag/contracts';
+import { UpdateEventSchema, CardsRequestSchema, ChangeStatusSchema, CreateEventSchema, CreateObjectSchema, ObjectFiltersSchema, UpdateObjectSchema } from '@memoratag/contracts';
+import type { UpdateEventInput, CardsRequest, ChangeStatusInput, CreateEventInput, CreateObjectInput, ObjectFilters, UpdateObjectInput } from '@memoratag/contracts';
 import { AuthGuard, CurrentUser } from '../../../../identity/adapters/in/http/auth.guard';
 import type { CurrentUser as User } from '../../../../identity/domain/current-user';
 import { UuidParam, ZodPipe } from '../../../../../shared/http';
@@ -31,6 +31,19 @@ export class ObjectsController {
   @Get('organizations/:orgId/summary')
   summary(@CurrentUser() user: User, @Param('orgId', UuidParam) orgId: string) {
     return this.service.summary(user, orgId);
+  }
+
+  /** Cards for the augmented view (ids and/or short codes, at most 20 in total). */
+  @Post('objects/cards')
+  @HttpCode(200)
+  cards(@CurrentUser() user: User, @Body(new ZodPipe(CardsRequestSchema)) body: CardsRequest) {
+    return this.service.cards(user, body);
+  }
+
+  /** Object by the short code of its QR or NFC tag (`mtg://<code>`). */
+  @Get('objects/by-code/:code')
+  byCode(@CurrentUser() user: User, @Param('code') code: string) {
+    return this.service.getByCode(user, code);
   }
 
   @Get('objects/:id')
@@ -80,5 +93,30 @@ export class ObjectsController {
   @Post('objects/:id/events')
   addEvent(@CurrentUser() user: User, @Param('id', UuidParam) id: string, @Body(new ZodPipe(CreateEventSchema)) body: CreateEventInput) {
     return this.service.addEvent(user, id, body);
+  }
+
+  /** Edits title, description or date (the author or an admin). */
+  @Patch('events/:id')
+  editEvent(@CurrentUser() user: User, @Param('id', UuidParam) id: string, @Body(new ZodPipe(UpdateEventSchema)) body: UpdateEventInput) {
+    return this.service.editEvent(user, id, body);
+  }
+
+  /** Deletes an event (admins only, soft delete). */
+  @Delete('events/:id')
+  @HttpCode(204)
+  async deleteEvent(@CurrentUser() user: User, @Param('id', UuidParam) id: string) {
+    await this.service.deleteEvent(user, id);
+  }
+
+  @Post('events/:id/resolve')
+  @HttpCode(200)
+  resolve(@CurrentUser() user: User, @Param('id', UuidParam) id: string) {
+    return this.service.resolveEvent(user, id);
+  }
+
+  @Post('events/:id/reopen')
+  @HttpCode(200)
+  reopen(@CurrentUser() user: User, @Param('id', UuidParam) id: string) {
+    return this.service.reopenEvent(user, id);
   }
 }

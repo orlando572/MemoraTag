@@ -1,7 +1,7 @@
 import type { Organization } from '@memoratag/contracts';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { listOrganizations } from './api';
+import { getProfile, listOrganizations, updateDisplayName } from './api';
 import { toCompanyError } from './errors';
 import { companyConfigured, supabase } from './supabase';
 
@@ -10,6 +10,12 @@ type Company = {
   configured: boolean;
   state: State;
   email: string | null;
+  /** Id of the signed-in account (to know which events are one's own). */
+  userId: string | null;
+  /** Name the team sees instead of the email; null when the account has none, undefined while unknown. */
+  displayName: string | null | undefined;
+  /** Saves the display name; throws a CompanyError when it fails. */
+  saveDisplayName: (name: string) => Promise<void>;
   /** First organization of the user; cached so the entry still shows (and says «sin conexión») offline. */
   org: Organization | null;
   /** True while the organization is being fetched after sign-in. */
@@ -33,12 +39,16 @@ async function readCachedOrg(): Promise<Organization | null> {
 export function CompanyProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(companyConfigured ? 'loading' : 'signedOut');
   const [email, setEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null | undefined>(undefined);
   const [org, setOrg] = useState<Organization | null>(null);
   const [orgLoading, setOrgLoading] = useState(false);
   const [modeStored, setModeStored] = useState(false);
 
   const reloadOrg = useCallback(async () => {
     setOrgLoading(true);
+    // The name is optional: if it cannot be read, nothing is asked and the email keeps showing.
+    void getProfile().then((profile) => setDisplayName(profile.display_name)).catch(() => {});
     try {
       const first = (await listOrganizations())[0] ?? null;
       setOrg(first);
@@ -57,6 +67,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
       const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
       if (!alive) return;
       setEmail(data.session?.user.email ?? null);
+      setUserId(data.session?.user.id ?? null);
       if (data.session) { setOrg(await readCachedOrg()); setModeStored(await SecureStore.getItemAsync(modeKey).then((v) => v === '1').catch(() => false)); setState('signedIn'); void reloadOrg(); }
       else setState('signedOut');
     })();
@@ -64,7 +75,8 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION') return;
       setEmail(session?.user.email ?? null);
-      if (!session) { setOrg(null); setModeStored(false); void SecureStore.deleteItemAsync(modeKey).catch(() => {}); setState('signedOut'); }
+      setUserId(session?.user.id ?? null);
+      if (!session) { setOrg(null); setDisplayName(undefined); setModeStored(false); void SecureStore.deleteItemAsync(modeKey).catch(() => {}); setState('signedOut'); }
       else if (event === 'SIGNED_IN') setState('signedIn');
     });
     return () => { alive = false; sub.subscription.unsubscribe(); };
@@ -86,7 +98,12 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     await SecureStore.deleteItemAsync(orgKey).catch(() => {});
     await SecureStore.deleteItemAsync(modeKey).catch(() => {});
     setModeStored(false);
-    setOrg(null); setEmail(null); setState('signedOut');
+    setOrg(null); setEmail(null); setUserId(null); setDisplayName(undefined); setState('signedOut');
+  }, []);
+
+  const saveDisplayName = useCallback(async (name: string) => {
+    const profile = await updateDisplayName(name.trim());
+    setDisplayName(profile.display_name);
   }, []);
 
   const companyMode = modeStored && state === 'signedIn' && !!org;
@@ -95,7 +112,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     void (on ? SecureStore.setItemAsync(modeKey, '1') : SecureStore.deleteItemAsync(modeKey)).catch(() => {});
   }, []);
 
-  const value = useMemo(() => ({ configured: companyConfigured, state, email, org, orgLoading, companyMode, setCompanyMode, signIn, signOut, reloadOrg }), [state, email, org, orgLoading, companyMode, setCompanyMode, signIn, signOut, reloadOrg]);
+  const value = useMemo(() => ({ configured: companyConfigured, state, email, userId, displayName, saveDisplayName, org, orgLoading, companyMode, setCompanyMode, signIn, signOut, reloadOrg }), [state, email, userId, displayName, saveDisplayName, org, orgLoading, companyMode, setCompanyMode, signIn, signOut, reloadOrg]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

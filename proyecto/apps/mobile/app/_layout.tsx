@@ -49,11 +49,14 @@ function RootStack() {
       <Stack.Screen name="object/[id]/event/new" options={task} />
       <Stack.Screen name="object/[id]/event/[eventId]" options={task} />
       <Stack.Screen name="scan" options={{ animation: 'fade' }} />
+      <Stack.Screen name="vista-aumentada" options={{ animation: 'fade' }} />
       <Stack.Screen name="scan-nfc" />
+      <Stack.Screen name="codigo/[code]" options={{ animation: 'fade' }} />
       <Stack.Screen name="empresa/index" />
       <Stack.Screen name="empresa/nuevo" options={task} />
       <Stack.Screen name="empresa/objeto/[id]/index" />
       <Stack.Screen name="empresa/objeto/[id]/evento" options={task} />
+      <Stack.Screen name="empresa/objeto/[id]/editar-evento" options={task} />
       <Stack.Screen name="empresa/objeto/[id]/nfc" />
       <Stack.Screen name="empresa/objeto/[id]/qr" />
       <Stack.Screen name="archived" />

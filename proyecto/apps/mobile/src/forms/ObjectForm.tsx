@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Image, KeyboardAvoidingView, Pressable, Text, TextInput, View, Platform } from 'react-native';
 import { dataChanged } from '../data/bus';
 import { photoUri, removePhoto, savePhoto } from '../object-photos';
 import { guessIcon, objectIcon, objectIcons } from '../objects/icons';
@@ -14,6 +14,7 @@ import { useStyles, useTheme } from '../ui/theme';
 import { fonts, objectColors, radius, space, type, type Palette } from '../ui/tokens';
 import { pickPhoto, saveErrors } from './attachments';
 import { useUnsavedGuard } from './useUnsavedGuard';
+import { KeyboardScrollView } from '../ui/keyboard-scroll';
 
 /** Create (no `object`) or edit an object. */
 export function ObjectForm({ object }: { object?: MemoryObject }) {
@@ -72,8 +73,8 @@ export function ObjectForm({ object }: { object?: MemoryObject }) {
   return <Screen>
     <NavBar title={object ? 'Editar objeto' : 'Nuevo objeto'} disabled={saving} />
     {/* Android is edge-to-edge: without padding the keyboard covers the save button. */}
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardScrollView contentContainerStyle={s.content}>
         {!!object && <Text style={s.intro}>Su historia no cambia.</Text>}
 
         <TextField ref={nameInput} label="Nombre" value={name} maxLength={120} placeholder="Ej. Bicicleta, guitarra, caldera…" autoCapitalize="sentences" returnKeyType="done" onSubmitEditing={() => void save()}
@@ -118,7 +119,7 @@ export function ObjectForm({ object }: { object?: MemoryObject }) {
             </Pressable>;
           })}
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
       <Footer><Button label={saving ? 'Guardando…' : object ? 'Guardar cambios' : 'Crear objeto'} icon="checkmark" loading={saving} onPress={() => void save()} style={{ flex: 1 }} /></Footer>
     </KeyboardAvoidingView>
   </Screen>;

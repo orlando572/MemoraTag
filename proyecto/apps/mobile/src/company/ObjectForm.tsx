@@ -3,7 +3,7 @@ import type { InventoryStatus } from '@memoratag/contracts';
 import { router } from 'expo-router';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Image, KeyboardAvoidingView, Pressable, Text, TextInput, View, Platform } from 'react-native';
 import { pickPhoto } from '../forms/attachments';
 import { useUnsavedGuard } from '../forms/useUnsavedGuard';
 import { Button, EmptyState, Footer, IconButton, NavBar, Screen, TextField } from '../ui/components';
@@ -17,6 +17,7 @@ import { CompanyError, companyMessage, photoUploadMessage, toCompanyError } from
 import { canCreateObjects } from './files';
 import { preparePhotoForUpload } from './photo-upload';
 import { inventoryStatuses } from './status';
+import { KeyboardScrollView } from '../ui/keyboard-scroll';
 
 const orNull = (value: string) => value.trim() || null;
 
@@ -91,8 +92,8 @@ export function CompanyObjectForm() {
   const tone = theme.object(color);
   return <Screen>
     <NavBar title="Nuevo objeto" disabled={saving} />
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardScrollView contentContainerStyle={s.content}>
         <Text style={s.context}><Ionicons name="business-outline" size={14} color={c.muted} /> {org.name}</Text>
 
         <Text style={s.label}>Foto <Text style={s.optional}>· opcional</Text></Text>
@@ -142,7 +143,7 @@ export function CompanyObjectForm() {
             </Pressable>;
           })}
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
       <Footer><Button label={saving ? 'Creando…' : 'Crear objeto'} icon="checkmark" loading={saving} onPress={() => void save()} style={{ flex: 1 }} /></Footer>
     </KeyboardAvoidingView>
   </Screen>;
