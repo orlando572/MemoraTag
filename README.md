@@ -2,7 +2,7 @@
 
 MemoraTag conserva la memoria digital de objetos físicos. Cada objeto tiene una línea de tiempo con notas, incidencias y mantenimientos, con sus fotos y documentos, y se abre directamente desde el propio objeto con un código QR o una etiqueta NFC.
 
-El proyecto acompaña el artículo *Diseño y evaluación de una interfaz móvil orientada a eventos para la gestión de la memoria digital de objetos físicos mediante interacción QR y NFC* (Universidad Tecnológica del Perú, Arequipa).
+El proyecto acompaña el artículo *Diseño y evaluación de una interfaz móvil orientada a eventos para la gestión de la memoria digital de objetos físicos mediante interacción QR y NFC*.
 
 ## Componentes
 
@@ -36,60 +36,3 @@ El proyecto acompaña el artículo *Diseño y evaluación de una interfaz móvil
 - En el móvil: inventario de la empresa, registro de eventos con foto, cambio de estado y escritura de etiquetas NFC (administrador).
 
 **Vista aumentada** (Android): al apuntar la cámara a varias etiquetas QR, muestra sobre cada una una tarjeta con el nombre y el estado del objeto, y permite registrar un evento o resolver una incidencia sin salir de la cámara.
-
-**Pruebas:** 19 casos de prueba funcionales en un teléfono Android y en la web, y 184 pruebas automatizadas (backend y móvil).
-
-## Previsto (no implementado)
-
-- Sincronizar el modo personal con la nube y consultar objetos públicos desde un navegador.
-- Despliegue en servidores de internet y un APK que use el modo empresa sin la computadora de desarrollo.
-- Invitaciones a personas sin cuenta, selector de varias empresas y recuperación de contraseña.
-- Versión para iOS.
-
-## Puesta en marcha
-
-El [manual de despliegue local](docs/manual-despliegue.md) explica paso a paso cómo instalar y ejecutar el sistema completo: Supabase, backend, web y app móvil.
-
-Resumen (desde `proyecto/`, con Node.js 22.6 o superior, pnpm y Docker):
-
-```bash
-cd proyecto
-pnpm install
-pnpm --filter @memoratag/contracts build
-cd apps/backend && npx supabase@2 start -x realtime,imgproxy,edge-runtime,logflare,vector,supavisor && npx supabase@2 db reset
-```
-
-Después se configuran los archivos `.env` y se inician el backend (puerto 3100) y la web (puerto 3000), como indica el manual.
-
-## Estructura del repositorio
-
-```text
-proyecto/            Workspace pnpm con las aplicaciones y el backend
-  apps/mobile/       App móvil Expo
-  apps/web/          Plataforma web Next.js
-  apps/backend/      Backend NestJS y configuración de Supabase
-  packages/          Paquetes compartidos
-docs/                Documentación del proyecto
-app/, components/,   Prototipo inicial (solo frontend, datos en memoria);
-features/            se conserva sin cambios y no forma parte del sistema actual
-```
-
-El prototipo inicial de la raíz se ejecuta con `pnpm install && pnpm start` desde la raíz, de forma independiente del workspace `proyecto/`.
-
-## Documentación
-
-- [Manual de despliegue local](docs/manual-despliegue.md)
-- [Guía de compilación y pruebas de la app móvil](docs/guia-compilacion-y-pruebas.md)
-- [Visión y alcance](docs/vision-y-alcance.md)
-- [Arquitectura y tecnologías](docs/arquitectura.md)
-- [Datos y sincronización](docs/datos-y-sincronizacion.md)
-- [Privacidad y acceso](docs/privacidad.md)
-- [Evaluación](docs/evaluacion.md)
-- [Plan de trabajo](docs/plan-de-trabajo.md)
-- [Mejoras de interacción humano-computadora](docs/mejoras-ihm.md)
-- [Plan de la vista aumentada](docs/plan-vista-aumentada.md)
-- READMEs de cada aplicación: [móvil](proyecto/apps/mobile/README.md), [web](proyecto/apps/web/README.md) y [backend](proyecto/apps/backend/README.md)
-
-## Autores
-
-Orlando Malcom Quispe Ramos y Evelyn Ticona Ayqui. Docente: Antonio Arroyo Paz. Facultad de Ingeniería, Universidad Tecnológica del Perú.
